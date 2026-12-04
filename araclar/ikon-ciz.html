@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!--
+  Namaz Vakti - uygulama simgesini çizer. Adres sonuna ?boyut=512&pay=0.08 yazılır.
+  PNG'ye çevirmek için (Edge görünmez modda ekran görüntüsü alır):
+    msedge --headless --user-data-dir=<geçici klasör> --hide-scrollbars --window-size=512,512 --screenshot=ikonlar/ikon-512.png "file:///.../araclar/ikon-ciz.html?boyut=512&pay=0.08"
+-->
+<html>
+<head>
+<meta charset="UTF-8">
+<style>html, body { margin: 0; background: #060b1f; overflow: hidden; } canvas { display: block; }</style>
+</head>
+<body>
+<script>
+  const ayar = new URLSearchParams(location.search);
+  const boyut = +(ayar.get('boyut') || 512);
+  const pay = +(ayar.get('pay') || 0.08);
+  const c = document.createElement('canvas');
+  c.width = c.height = boyut;
+  document.body.appendChild(c);
+  const g = c.getContext('2d');
+  g.scale(boyut / 512, boyut / 512);
+
+  // Gece gökyüzü
+  const arka = g.createLinearGradient(0, 0, 0, 512);
+  arka.addColorStop(0, '#2a438f'); arka.addColorStop(0.55, '#0f1c48'); arka.addColorStop(1, '#060b1f');
+  g.fillStyle = arka; g.fillRect(0, 0, 512, 512);
+
+  g.save();
+  const k = 1 - pay * 2;
+  g.translate(256, 256); g.scale(k, k); g.translate(-256, -256);
+
+  // Yıldızlar
+  let t = 11; const r = () => { t = (t * 16807) % 2147483647; return t / 2147483647; };
+  for (let i = 0; i < 40; i++) {
+    g.globalAlpha = 0.4 + r() * 0.6; g.fillStyle = '#fff';
+    g.beginPath(); g.arc(30 + r() * 452, 20 + r() * 260, 1.5 + r() * 2.5, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+
+  // Hilal
+  const ay = document.createElement('canvas'); ay.width = ay.height = 512;
+  const a = ay.getContext('2d');
+  const altin = a.createLinearGradient(150, 60, 330, 260);
+  altin.addColorStop(0, '#fff0b8'); altin.addColorStop(1, '#e0a93a');
+  a.fillStyle = altin;
+  a.beginPath(); a.arc(236, 168, 104, 0, 7); a.fill();
+  a.globalCompositeOperation = 'destination-out';
+  a.beginPath(); a.arc(282, 136, 92, 0, 7); a.fill();
+  g.drawImage(ay, 0, 0);
+  // Yıldız
+  const yildiz = (x, y, R, ri) => {
+    g.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? ri : R; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    g.closePath(); g.fill();
+  };
+  g.fillStyle = '#ffe9a0';
+  yildiz(318, 196, 34, 14);
+
+  // Cami silueti
+  g.fillStyle = '#050916';
+  // ana kubbe
+  g.beginPath(); g.ellipse(256, 392, 92, 84, 0, Math.PI, 0); g.fill();
+  g.fillRect(150, 388, 212, 130);
+  // alem
+  g.fillRect(253, 284, 6, 30);
+  g.beginPath(); g.arc(256, 288, 9, 0, 7); g.fill();
+  // yan kubbeler
+  g.beginPath(); g.ellipse(150, 430, 52, 46, 0, Math.PI, 0); g.fill();
+  g.beginPath(); g.ellipse(362, 430, 52, 46, 0, Math.PI, 0); g.fill();
+  g.fillRect(90, 428, 332, 90);
+  // minareler
+  const minare = x => {
+    g.fillRect(x - 13, 290, 26, 230);
+    g.fillRect(x - 19, 352, 38, 10);
+    g.beginPath(); g.moveTo(x - 15, 292); g.lineTo(x, 214); g.lineTo(x + 15, 292); g.closePath(); g.fill();
+  };
+  minare(62); minare(450);
+  // pencereler (sıcak ışık)
+  g.fillStyle = '#f3c75c';
+  const pencere = (x, y, w, h) => { g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y + w / 2); g.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0); g.lineTo(x + w, y + h); g.closePath(); g.fill(); };
+  [210, 244, 278].forEach(x => pencere(x, 420, 22, 40));
+  [130, 362].forEach(x => pencere(x, 450, 18, 30));
+  g.restore();
+</script>
+</body>
+</html>

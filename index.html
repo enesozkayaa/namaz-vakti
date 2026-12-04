@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Namaz Vakti</title>
+  <meta name="description" content="Diyanet ilçe namaz vakitleri, kalan süre, imsakiye, kerahat vakitleri, hicrî takvim ve kandiller, kıldım tablosu, kaza sayacı, kıble ve zikirmatik.">
+  <meta name="theme-color" content="#0b1430">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Namaz Vakti">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="ikonlar/ikon-192.png">
+  <link rel="apple-touch-icon" href="ikonlar/ikon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="yildizlar" aria-hidden="true"></canvas>
+
+  <header id="baslik">
+    <button id="btnYer" class="yer-dugme" aria-label="Konumu değiştir">
+      <span class="yer-ikon">📍</span>
+      <span id="yerAd">Konum bulunuyor…</span>
+    </button>
+    <button id="btnAyarlar" class="ust-dugme" aria-label="Ayarlar">⚙️</button>
+  </header>
+
+  <main>
+    <!-- ================= VAKİTLER ================= -->
+    <section class="sayfa" id="s-vakitler">
+      <div id="tarihler">
+        <div id="miladi"></div>
+        <div id="hicriBugun"></div>
+      </div>
+
+      <div id="sayacKart">
+        <div id="sayacUst">Sıradaki vakit</div>
+        <div id="sayacVakit">–</div>
+        <div id="sayacKalan">–</div>
+        <div id="sayacSaat"></div>
+        <div id="ilerleme"><i></i></div>
+      </div>
+
+      <ul id="vakitListe"></ul>
+
+      <div id="kerahatKart" class="kart">
+        <h2>⚠️ Kerahat vakitleri</h2>
+        <p id="kerahatSimdi" class="uyari" hidden></p>
+        <ul id="kerahatListe"></ul>
+        <p class="not">Bu vakitlerde namaz kılınması mekruhtur (Hanefî). Süreler yaklaşıktır.</p>
+      </div>
+
+      <div id="hatirlatmaNot" class="kart kucuk-kart">
+        <p class="not">🔔 Zil simgesi açık olan vakitlerde uygulama <b>açıkken</b> sesli uyarır. <button id="btnSesAc" class="baglanti">Sesi dene</button></p>
+      </div>
+
+      <p id="veriDurum" class="alt-not"></p>
+    </section>
+
+    <!-- ================= TAKVİM ================= -->
+    <section class="sayfa" id="s-takvim" hidden>
+      <div class="kart">
+        <h2 id="tabloBaslik">🗓️ Aylık vakitler</h2>
+        <div class="tablo-kutu">
+          <table id="aylikTablo">
+            <thead><tr><th>Gün</th><th>İmsak</th><th>Güneş</th><th>Öğle</th><th>İkindi</th><th>Akşam</th><th>Yatsı</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="not" id="tabloNot"></p>
+      </div>
+      <div class="kart">
+        <h2>🌙 Mübarek gün ve geceler</h2>
+        <ul id="mubarekListe"></ul>
+        <p class="not">🕯️ Kandiller o tarihin <b>akşamı</b> (gecesi) başlar. Uzak tarihler hesapla bulunur; Diyanet takviminden bir gün fark edebilir.</p>
+      </div>
+    </section>
+
+    <!-- ================= KILDIM ================= -->
+    <section class="sayfa" id="s-kildim" hidden>
+      <div class="kart">
+        <div class="hafta-bas">
+          <button id="btnHaftaGeri" class="kucuk-dugme" aria-label="Önceki hafta">◀</button>
+          <h2 id="haftaAd">Bu hafta</h2>
+          <button id="btnHaftaIleri" class="kucuk-dugme" aria-label="Sonraki hafta">▶</button>
+        </div>
+        <p class="not">Kıldığın namazın kutusuna dokun ✔. Vakti çıkmış ama işaretlenmemiş olanlar <span class="kirmizi">kırmızı</span> görünür.</p>
+        <div class="tablo-kutu">
+          <table id="kildimTablo"><thead></thead><tbody></tbody></table>
+        </div>
+        <div id="haftaOzet"></div>
+      </div>
+
+      <div class="kart">
+        <h2>📿 Kaza borcum</h2>
+        <p class="not">Kılamadığın namazları buraya yaz; kaza kıldıkça <b>−</b> ile düş. Hanefî'de vitrin de kazası kılınır.</p>
+        <div id="kazaListe"></div>
+        <div id="kazaToplam"></div>
+      </div>
+    </section>
+
+    <!-- ================= KIBLE ================= -->
+    <section class="sayfa" id="s-kible" hidden>
+      <div class="kart orta">
+        <h2>🕋 Kıble</h2>
+        <div id="pusula">
+          <div id="kadran">
+            <span class="yon k">K</span><span class="yon d">D</span><span class="yon g">G</span><span class="yon b">B</span>
+            <div id="kibleOk"><span>🕋</span></div>
+          </div>
+          <div id="telefonUcu"></div>
+        </div>
+        <p id="kibleYazi" class="buyuk-yazi"></p>
+        <p id="kibleDurum" class="not"></p>
+        <button id="btnPusula" class="ana">🧭 Pusulayı başlat</button>
+        <p class="not">Telefonu yere paralel tut, metal ve mıknatıstan uzak dur. Gerekirse telefonla havada 8 çizerek pusulayı düzelt.</p>
+        <p id="kibleSaati" class="kart-ic"></p>
+        <a class="ikinci tam bag" href="https://enesozkayaa.github.io/kiblegah/" target="_blank" rel="noopener">🗺️ Haritada kıble çizgisi için Kıblegah'ı aç</a>
+      </div>
+    </section>
+
+    <!-- ================= ZİKİR ================= -->
+    <section class="sayfa" id="s-zikir" hidden>
+      <div class="kart orta">
+        <select id="zikirAd" aria-label="Zikir">
+          <option>Sübhânallah</option>
+          <option>Elhamdülillah</option>
+          <option>Allâhu Ekber</option>
+          <option>Lâ ilâhe illallah</option>
+          <option>Estağfirullah</option>
+          <option>Salavât-ı şerife</option>
+          <option>Serbest zikir</option>
+        </select>
+        <button id="zikirDugme" aria-label="Say">
+          <b id="zikirSayi">0</b>
+          <small id="zikirHedefYazi">/ 33</small>
+        </button>
+        <div id="zikirTur"></div>
+        <div class="dugmeler orta-dugmeler">
+          <label class="etiket-satir">Hedef
+            <select id="zikirHedef">
+              <option value="33">33</option><option value="99">99</option><option value="100">100</option>
+              <option value="500">500</option><option value="1000">1000</option><option value="0">Hedefsiz</option>
+            </select>
+          </label>
+          <button id="btnZikirGeri" class="ikinci">↶ Bir geri</button>
+          <button id="btnZikirSifir" class="ikinci">⟲ Sıfırla</button>
+        </div>
+        <p class="not">Hedefe ulaşınca telefon titrer, sayı yeni tura geçer. Ekranın kapanmaması için zikir sırasında ekran açık tutulur.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Alt menü -->
+  <nav id="altMenu">
+    <button data-sayfa="vakitler" class="secili"><span>🕌</span>Vakitler</button>
+    <button data-sayfa="takvim"><span>🗓️</span>Takvim</button>
+    <button data-sayfa="kildim"><span>✅</span>Kıldım</button>
+    <button data-sayfa="kible"><span>🕋</span>Kıble</button>
+    <button data-sayfa="zikir"><span>📿</span>Zikir</button>
+  </nav>
+
+  <!-- Vakit uyarısı (uygulama açıkken) -->
+  <div id="uyariSerit" hidden>
+    <span id="uyariYazi"></span>
+    <button id="btnUyariKapat" aria-label="Kapat">✕</button>
+  </div>
+
+  <!-- Açılış -->
+  <div id="acilis" class="perde" hidden>
+    <div class="pencere orta">
+      <img src="ikonlar/ikon-192.png" alt="" class="logo">
+      <h1>Namaz Vakti</h1>
+      <p>Diyanet'in ilçe vakitleriyle bir sonraki namaza <b>ne kadar kaldığını</b> gösterir.</p>
+      <ul class="sol">
+        <li>📍 Açılışta konumunu bulup ilçeni seçer.</li>
+        <li>🗓️ İmsakiye, kerahat vakitleri, hicrî takvim ve kandiller</li>
+        <li>✅ Kıldım tablosu ve kaza borcu sayacı</li>
+        <li>🕋 Kıble pusulası, 📿 zikirmatik</li>
+      </ul>
+      <p class="not">🔒 Konumun yalnızca ilçeni bulmak için kullanılır. İşaretlediğin namazlar ve sayaçlar sadece bu telefonda saklanır.</p>
+      <button id="btnBasla" class="ana">📍 Konumumu bul ve başla</button>
+      <button id="btnElleSec" class="ikinci tam">İlçemi kendim seçeceğim</button>
+    </div>
+  </div>
+
+  <!-- Yer seçimi -->
+  <div id="yerPerde" class="perde" hidden>
+    <div class="pencere">
+      <h2>📍 Konum</h2>
+      <button id="btnKonumBul" class="ana">📍 Konumumu bul</button>
+      <p id="konumDurum" class="not"></p>
+      <h3>ya da kendin seç</h3>
+      <label class="etiket">Ülke</label>
+      <select id="secUlke" class="tam-sec"></select>
+      <label class="etiket">Şehir / eyalet</label>
+      <select id="secSehir" class="tam-sec"></select>
+      <label class="etiket">İlçe</label>
+      <select id="secIlce" class="tam-sec"></select>
+      <button id="btnYerKaydet" class="ana">Bu ilçeyi seç</button>
+      <button class="kapat ikinci tam">Vazgeç</button>
+    </div>
+  </div>
+
+  <!-- Ayarlar -->
+  <div id="ayarPerde" class="perde" hidden>
+    <div class="pencere">
+      <h2>⚙️ Ayarlar</h2>
+      <h3>Konum</h3>
+      <label class="secenek"><input type="checkbox" id="ayarOtoKonum"> <span>Açılışta konumumu bul (yolculukta ilçe kendiliğinden değişir)</span></label>
+      <h3>Hatırlatma</h3>
+      <p class="not">Uygulama açıkken vakit girince hafif bir zil çalar ve bildirim çıkar. Uygulama tamamen kapalıyken uyaramaz.</p>
+      <div id="ayarHatirlat"></div>
+      <label class="etiket">Ne zaman haber versin?</label>
+      <select id="ayarOnce" class="tam-sec">
+        <option value="0">Vakit girince</option>
+        <option value="5">5 dakika önce</option>
+        <option value="10">10 dakika önce</option>
+        <option value="15">15 dakika önce</option>
+        <option value="30">30 dakika önce</option>
+        <option value="45">45 dakika önce</option>
+      </select>
+      <div class="dugmeler">
+        <button id="btnSesDene" class="ikinci">🔔 Sesi dene</button>
+        <button id="btnBildirimIzni" class="ikinci">📳 Bildirim izni ver</button>
+      </div>
+      <p id="bildirimDurum" class="not"></p>
+      <h3>Kıldım tablosu</h3>
+      <label class="etiket">Takibe başladığım gün (öncesi kırmızı görünmez)</label>
+      <input type="date" id="ayarBaslangic" class="tam-sec">
+      <h3>Veriler</h3>
+      <p class="not">Bilgilerin sadece bu telefonun tarayıcısında saklanır. Tarayıcı verilerini silersen bunlar da silinir.</p>
+      <button id="btnHepsiniSil" class="tehlike">🗑️ Bütün bilgilerimi sil</button>
+      <p class="not kaynak">Vakitler: Diyanet İşleri Başkanlığı ilçe vakitleri (ezanvakti.emushaf.net üzerinden). Konumdan ilçe bulma: OpenStreetMap.</p>
+      <button class="kapat ana">Tamam</button>
+    </div>
+  </div>
+
+  <script src="vakit-hesap.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+  </script>
+</body>
+</html>
