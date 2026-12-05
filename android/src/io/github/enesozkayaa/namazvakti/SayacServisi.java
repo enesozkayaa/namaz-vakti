@@ -154,7 +154,7 @@ public class SayacServisi extends Service {
 
     /**
      * Durum çubuğu simgesi (Android bunu beyaz gölge olarak çizer):
-     * dk < 60 → içi dolu küçük kare, dakika sayısı kareden oyulmuş; aksi halde minik cami.
+     * dk < 60 → cami silueti, dakika sayısı gövdeden oyulmuş; aksi halde minik cami.
      */
     static Bitmap camiSimgesi(Context ctx) { return simge(ctx, -1); }
 
@@ -167,18 +167,29 @@ public class SayacServisi extends Service {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(Color.WHITE);
         if (dk >= 0 && dk < 60) {
-            c.drawRoundRect(new RectF(0.5f * o, 0.5f * o, 23.5f * o, 23.5f * o), 4.5f * o, 4.5f * o, p);
+            // Cami silueti: üstte kubbe + alem, iki yanda minare, gövdenin içinden dakika oyulmuş
+            Path cami = new Path();
+            cami.addRect(3.2f * o, 10.5f * o, 20.8f * o, 23.5f * o, Path.Direction.CW);       // gövde
+            cami.addArc(new RectF(6 * o, 4.5f * o, 18 * o, 16.5f * o), 180, 180);             // kubbe (yarım daire)
+            cami.addRect(6 * o, 10.3f * o, 18 * o, 11 * o, Path.Direction.CW);
+            cami.addRect(11.4f * o, 1.8f * o, 12.6f * o, 5 * o, Path.Direction.CW);            // alem
+            cami.addRect(0.4f * o, 6.5f * o, 2.6f * o, 23.5f * o, Path.Direction.CW);          // sol minare
+            cami.moveTo(0.1f * o, 6.7f * o); cami.lineTo(1.5f * o, 1.5f * o); cami.lineTo(2.9f * o, 6.7f * o); cami.close();
+            cami.addRect(21.4f * o, 6.5f * o, 23.6f * o, 23.5f * o, Path.Direction.CW);        // sağ minare
+            cami.moveTo(21.1f * o, 6.7f * o); cami.lineTo(22.5f * o, 1.5f * o); cami.lineTo(23.9f * o, 6.7f * o); cami.close();
+            cami.setFillType(Path.FillType.WINDING);
+            c.drawPath(cami, p);
             Paint y = new Paint(Paint.ANTI_ALIAS_FLAG);
             y.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
             y.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
             y.setTextAlign(Paint.Align.CENTER);
             String t = String.valueOf(Math.max(1, dk));
-            float boy = 17 * o;
+            float boy = 12.5f * o;
             y.setTextSize(boy);
             float gen = y.measureText(t);
-            if (gen > 21 * o) { boy *= 21 * o / gen; y.setTextSize(boy); }
+            if (gen > 15.5f * o) { boy *= 15.5f * o / gen; y.setTextSize(boy); }
             Paint.FontMetrics fm = y.getFontMetrics();
-            c.drawText(t, 12 * o, 12 * o - (fm.ascent + fm.descent) / 2, y);
+            c.drawText(t, 12 * o, 17.2f * o - (fm.ascent + fm.descent) / 2, y);
             return b;
         }
         // Minik cami: kubbe + gövde + minare
