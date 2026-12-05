@@ -709,9 +709,49 @@ function ayarlariCiz() {
     l.append(c, s); kutu.append(l);
   });
   bildirimDurumYaz();
+  apkAyarCiz();
+}
+// ---------- Android uygulaması (APK) ----------
+// APK'nın içinde açıldıysak window.Android vardır: vakitleri telefona veririz, bildirim çubuğundaki sayaç onları kullanır.
+const APK = typeof window.Android !== 'undefined' && !!window.Android.vakitleriKaydet;
+let apkSon = '';
+function apkVakitGonder() {
+  if (!APK || !d.yer) return;
+  const dun = gunAnahtar(gunEkle(new Date(), -1));
+  const l = gunler().filter(g => g.tarih >= dun).slice(0, 45).map(g => ({ t: g.tarih, v: VAKITLER.map(v => g.v[v.k]) }));
+  if (!l.length) return;
+  const j = JSON.stringify({ yer: yerAdi(d.yer), gunler: l });
+  if (j === apkSon) return;
+  apkSon = j;
+  try { Android.vakitleriKaydet(j); } catch (e) { console.warn(e); }
+  // İlk seferde bildirim iznini bir kez iste (Android 13+ izinsiz sayaç görünmez)
+  if (!localStorage.getItem('namazVakti-apkIzin') && !Android.bildirimIzniVar()) {
+    localStorage.setItem('namazVakti-apkIzin', '1');
+    Android.bildirimIzniIste();
+  }
+}
+function apkAyarCiz() {
+  $('apkIndir').hidden = APK || !/Android/i.test(navigator.userAgent);
+  $('apkAyar').hidden = !APK;
+  if (!APK) return;
+  const acik = Android.sayacAcik(), izin = Android.bildirimIzniVar(), pil = Android.pilSerbest();
+  $('ayarSayac').checked = acik;
+  $('btnApkBildirim').hidden = !acik || izin;
+  $('btnApkPil').hidden = !acik || pil;
+  $('apkDurum').textContent = !acik ? 'Kapalı.'
+    : !izin ? '⚠️ Bildirim izni yok, sayaç görünmez. "Bildirime izin ver"e bas.'
+    : !pil ? '✔ Açık. Bazı telefonlar pili korumak için sayacı durdurabilir; durursa "Pil kısıtlamasını kaldır"a bas.'
+    : '✔ Açık. Bildirim çubuğuna bak.';
+}
+window.apkUyandi = () => { tik(); apkVakitGonder(); if (!$('ayarPerde').hidden) apkAyarCiz(); };
+if (APK) {
+  $('ayarSayac').onchange = () => { Android.sayacAyarla($('ayarSayac').checked); setTimeout(apkAyarCiz, 300); };
+  $('btnApkBildirim').onclick = () => Android.bildirimIzniIste();
+  $('btnApkPil').onclick = () => Android.pilAyariAc();
 }
 function bildirimDurumYaz() {
   const el = $('bildirimDurum');
+  if (APK) { el.textContent = 'Uygulama açıkken vakit girince zil çalar. Kalan süre bildirim çubuğunda görünür (aşağıda).'; $('btnBildirimIzni').hidden = true; return; }
   if (!('Notification' in window)) { el.textContent = 'Bu tarayıcı bildirim desteklemiyor; sadece ses ve ekranda uyarı olur.'; $('btnBildirimIzni').hidden = true; return; }
   const p = Notification.permission;
   $('btnBildirimIzni').hidden = p === 'granted';
@@ -784,6 +824,7 @@ function hepsiniCiz() {
   if (sayfa === 'takvim') takvimCiz();
   if (sayfa === 'kildim') kildimCiz();
   if (sayfa === 'kible') kibleCiz();
+  apkVakitGonder();
 }
 function tik() {
   const bugunA = gunAnahtar(new Date());

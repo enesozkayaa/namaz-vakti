@@ -226,6 +226,21 @@
         <button id="btnBildirimIzni" class="ikinci">📳 Bildirim izni ver</button>
       </div>
       <p id="bildirimDurum" class="not"></p>
+      <div id="apkAyar" hidden>
+        <h3>Bildirim çubuğu</h3>
+        <label class="secenek"><input type="checkbox" id="ayarSayac"> <span>Sıradaki vakte kalan süreyi bildirim çubuğunda göster (1 saatten az kalınca üstte dakika yazar)</span></label>
+        <p id="apkDurum" class="not"></p>
+        <div class="dugmeler">
+          <button id="btnApkBildirim" class="ikinci" hidden>📳 Bildirime izin ver</button>
+          <button id="btnApkPil" class="ikinci" hidden>🔋 Pil kısıtlamasını kaldır</button>
+        </div>
+      </div>
+      <div id="apkIndir" hidden>
+        <h3>Android uygulaması</h3>
+        <p class="not">Telefona uygulama olarak kurarsan bildirim çubuğunda sıradaki vakte kalan süre sürekli görünür (uygulama kapalıyken de).</p>
+        <a class="ana apk-dugme" href="namaz-vakti.apk" download>📲 Android uygulamasını indir (APK)</a>
+        <p class="not">İndirince dosyaya dokun ve "Yükle" de. Telefon "bilinmeyen kaynak" diye sorarsa bu sefere mahsus izin ver.</p>
+      </div>
       <h3>Kıldım tablosu</h3>
       <label class="etiket">Takibe başladığım gün (öncesi kırmızı görünmez)</label>
       <input type="date" id="ayarBaslangic" class="tam-sec">

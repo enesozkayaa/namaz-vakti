@@ -1,0 +1,192 @@
+package io.github.enesozkayaa.namazvakti;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.graphics.drawable.Icon;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+
+/**
+ * Bildirim çubuğunda sürekli duran geri sayım:
+ *  - Üstteki küçük simge: 1 saatten azsa kare içinde kalan dakika (ör. 59), değilse minik cami.
+ *  - Bildirimin kendisi: "Öğle vaktine 2 saat 15 dakika kaldı" + yer + vaktin saati.
+ * Ekran açıkken her dakika başında (TIME_TICK) güncellenir; ekran kapalıyken pil harcamaz.
+ */
+public class SayacServisi extends Service {
+    public static final String YENILE = "yenile", DURDUR = "durdur";
+    static final String KANAL = "sayac";
+    static final int NO = 1;
+
+    private final Handler ana = new Handler(Looper.getMainLooper());
+    private final Runnable yedek = new Runnable() {
+        @Override public void run() { guncelle(); zamanla(); }
+    };
+    private final BroadcastReceiver saat = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { guncelle(); zamanla(); }
+    };
+    private boolean dinliyor = false;
+    private int sonDakika = -2;
+    private String sonAnahtar = "";
+
+    /** Sayacı başlat (ya da vakitler değişince yenile). Kapalıysa durdurur. */
+    public static void baslat(Context c) {
+        Intent i = new Intent(c, SayacServisi.class).setAction(Vakitler.acik(c) ? YENILE : DURDUR);
+        try {
+            if (Vakitler.acik(c) && Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
+            else c.startService(i);
+        } catch (Exception e) { /* arka plandan başlatma kısıtı: uygulama açılınca başlar */ }
+    }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public int onStartCommand(Intent niyet, int bayrak, int no) {
+        kanalKur();
+        Notification b = bildirim();
+        try {
+            if (Build.VERSION.SDK_INT >= 34) startForeground(NO, b, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            else startForeground(NO, b);
+        } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
+        if ((niyet != null && DURDUR.equals(niyet.getAction())) || !Vakitler.acik(this)) {
+            if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE); else stopForeground(true);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (!dinliyor) {
+            IntentFilter f = new IntentFilter();
+            f.addAction(Intent.ACTION_TIME_TICK);
+            f.addAction(Intent.ACTION_TIME_CHANGED);
+            f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+            f.addAction(Intent.ACTION_SCREEN_ON);
+            f.addAction(Intent.ACTION_USER_PRESENT);
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(saat, f, Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(saat, f);
+            dinliyor = true;
+        }
+        sonAnahtar = "";
+        guncelle();
+        zamanla();
+        return START_STICKY;
+    }
+
+    @Override public void onDestroy() {
+        ana.removeCallbacks(yedek);
+        if (dinliyor) { try { unregisterReceiver(saat); } catch (Exception e) { /* yok */ } dinliyor = false; }
+        super.onDestroy();
+    }
+
+    /** TIME_TICK gelmezse diye: bir sonraki dakika başına yedek kur */
+    private void zamanla() {
+        ana.removeCallbacks(yedek);
+        long simdi = System.currentTimeMillis();
+        ana.postDelayed(yedek, 60000 - (simdi % 60000) + 300);
+    }
+
+    private void kanalKur() {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm.getNotificationChannel(KANAL) != null) return;
+        NotificationChannel k = new NotificationChannel(KANAL, "Vakte kalan süre", NotificationManager.IMPORTANCE_LOW);
+        k.setDescription("Bir sonraki namaz vaktine kalan süreyi bildirim çubuğunda gösterir");
+        k.setShowBadge(false);
+        k.enableVibration(false);
+        k.setSound(null, null);
+        k.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        nm.createNotificationChannel(k);
+    }
+
+    private void guncelle() {
+        long simdi = System.currentTimeMillis();
+        Vakitler.Siradaki s = Vakitler.siradaki(this, simdi);
+        String anahtar = s == null ? "yok" : s.zaman + "/" + Vakitler.kalanDakika(s.zaman, simdi);
+        if (anahtar.equals(sonAnahtar)) return;  // dakika değişmedi
+        sonAnahtar = anahtar;
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        try { nm.notify(NO, bildirim()); } catch (Exception e) { /* izin yok */ }
+    }
+
+    private Notification bildirim() {
+        long simdi = System.currentTimeMillis();
+        Vakitler.Siradaki s = Vakitler.siradaki(this, simdi);
+        Intent ac = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent pi = PendingIntent.getActivity(this, 0, ac, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, KANAL) : new Notification.Builder(this);
+        nb.setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setContentIntent(pi)
+          .setColor(Color.parseColor("#c9a227")).setVisibility(Notification.VISIBILITY_PUBLIC)
+          .setCategory(Notification.CATEGORY_STATUS);
+        if (Build.VERSION.SDK_INT < 26) nb.setPriority(Notification.PRIORITY_LOW);
+        if (s == null) {
+            nb.setContentTitle("Namaz Vakti")
+              .setContentText(Vakitler.veriVar(this) ? "Vakitler bitti. Güncellemek için uygulamayı bir kez aç." : "Vakitleri almak için uygulamayı bir kez aç.")
+              .setSmallIcon(Icon.createWithBitmap(simge(-1)));
+            return nb.build();
+        }
+        int dk = Vakitler.kalanDakika(s.zaman, simdi);
+        String baslik = s.ad + " vaktine " + Vakitler.kalanYazi(dk) + " kaldı";
+        String yer = s.yer.isEmpty() ? "" : "📍 " + s.yer + " · ";
+        String yazi = yer + (s.sira == 1 ? "Güneş doğuşu saat " : s.ad + " ezanı saat ") + s.saat;
+        nb.setContentTitle(baslik).setContentText(yazi).setSmallIcon(Icon.createWithBitmap(simge(dk)));
+        return nb.build();
+    }
+
+    /**
+     * Durum çubuğu simgesi (Android bunu beyaz gölge olarak çizer):
+     * dk < 60 → içi dolu küçük kare, dakika sayısı kareden oyulmuş; aksi halde minik cami.
+     */
+    private Bitmap simge(int dk) {
+        float yo = getResources().getDisplayMetrics().density;
+        int n = Math.max(48, Math.round(24 * yo));
+        Bitmap b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        float o = n / 24f;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(Color.WHITE);
+        if (dk >= 0 && dk < 60) {
+            c.drawRoundRect(new RectF(0.5f * o, 0.5f * o, 23.5f * o, 23.5f * o), 4.5f * o, 4.5f * o, p);
+            Paint y = new Paint(Paint.ANTI_ALIAS_FLAG);
+            y.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+            y.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+            y.setTextAlign(Paint.Align.CENTER);
+            String t = String.valueOf(Math.max(1, dk));
+            float boy = 17 * o;
+            y.setTextSize(boy);
+            float gen = y.measureText(t);
+            if (gen > 21 * o) { boy *= 21 * o / gen; y.setTextSize(boy); }
+            Paint.FontMetrics fm = y.getFontMetrics();
+            c.drawText(t, 12 * o, 12 * o - (fm.ascent + fm.descent) / 2, y);
+            return b;
+        }
+        // Minik cami: kubbe + gövde + minare
+        Path yol = new Path();
+        yol.addRect(3 * o, 13.5f * o, 18.5f * o, 22 * o, Path.Direction.CW);            // gövde
+        yol.addCircle(10.75f * o, 14 * o, 5.6f * o, Path.Direction.CW);                 // kubbe
+        yol.addRect(10.2f * o, 5.5f * o, 11.3f * o, 9 * o, Path.Direction.CW);           // alem
+        yol.addRect(19.6f * o, 8 * o, 22.4f * o, 22 * o, Path.Direction.CW);            // minare
+        yol.moveTo(19.2f * o, 8.2f * o); yol.lineTo(21 * o, 2 * o); yol.lineTo(22.8f * o, 8.2f * o); yol.close(); // külah
+        yol.setFillType(Path.FillType.WINDING);
+        c.drawPath(yol, p);
+        Paint kapi = new Paint(Paint.ANTI_ALIAS_FLAG);
+        kapi.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+        RectF k = new RectF(9 * o, 16.5f * o, 12.5f * o, 22.5f * o);
+        c.drawRoundRect(k, 1.75f * o, 1.75f * o, kapi);                                // kapı
+        return b;
+    }
+}
