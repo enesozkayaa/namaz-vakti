@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <application
         android:label="Namaz Vakti"
@@ -42,6 +44,9 @@
                 android:value="Bir sonraki namaz vaktine kalan süreyi bildirim çubuğunda gösterir" />
         </service>
 
+        <!-- Vakit hatırlatması (uygulama kapalıyken de) -->
+        <receiver android:name=".Hatirlatma" android:exported="false" />
+
         <!-- Telefon açılınca / uygulama güncellenince sayacı yeniden başlat -->
         <receiver
             android:name=".Acilis"
@@ -50,6 +55,8 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
     </application>

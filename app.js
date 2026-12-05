@@ -217,7 +217,7 @@ function vakitlerCiz() {
       zil.onclick = () => {
         d.ayar.hatirlat[v.k] = !d.ayar.hatirlat[v.k];
         kaydet(); sesHazirla(); vakitlerCiz();
-        serit(d.ayar.hatirlat[v.k] ? `🔔 ${v.ad} vaktinde uyarılacaksın (uygulama açıkken)` : `🔕 ${v.ad} hatırlatması kapandı`, 3000);
+        serit(d.ayar.hatirlat[v.k] ? `🔔 ${v.ad} vaktinde uyarılacaksın ${APK ? '' : ' (uygulama açıkken)'}` : `🔕 ${v.ad} hatırlatması kapandı`, 3000);
       };
       li.append(ad, saat, zil);
       ul.append(li);
@@ -242,6 +242,7 @@ function vakitlerCiz() {
     $('veriDurum').textContent = `Diyanet ilçe vakitleri • ${tarihKisa(son.tarih).replace(/ \S+$/, '')} tarihine kadar telefona kayıtlı, internetsiz de çalışır.`;
   }
   sayacCiz();
+  apkVakitGonder();
 }
 
 function sayacCiz() {
@@ -346,8 +347,9 @@ function hatirlatmaKontrol() {
       else if (v.k === 'gunes') yazi = 'Güneş doğdu: sabah namazının vakti çıktı';
       else if (v.k === 'aksam' && ram) yazi = 'İftar vakti! Akşam namazı vakti girdi';
       else yazi = `${v.ad} namazı vakti girdi`;
-      zil();
       serit(`🕌 ${yazi}`, 0);
+      if (APK) return; // Android uygulamasında sesli bildirimi telefon kendisi verir (çift çalmasın)
+      zil();
       bildir('Namaz Vakti', `${yazi} • ${yerAdi(d.yer)}`);
     }
   });
@@ -718,9 +720,10 @@ let apkSon = '';
 function apkVakitGonder() {
   if (!APK || !d.yer) return;
   const dun = gunAnahtar(gunEkle(new Date(), -1));
-  const l = gunler().filter(g => g.tarih >= dun).slice(0, 45).map(g => ({ t: g.tarih, v: VAKITLER.map(v => g.v[v.k]) }));
+  const l = gunler().filter(g => g.tarih >= dun).slice(0, 45).map(g => ({ t: g.tarih, v: VAKITLER.map(v => g.v[v.k]), r: ramazanMi(g) ? 1 : 0 }));
   if (!l.length) return;
-  const j = JSON.stringify({ yer: yerAdi(d.yer), gunler: l });
+  // hatirlat: hangi vakitlerde sesli bildirim, once: kaç dakika önce (uygulama kapalıyken de telefon çalar)
+  const j = JSON.stringify({ yer: yerAdi(d.yer), gunler: l, hatirlat: VAKITLER.map(v => !!d.ayar.hatirlat[v.k]), once: +d.ayar.once || 0 });
   if (j === apkSon) return;
   apkSon = j;
   try { Android.vakitleriKaydet(j); } catch (e) { console.warn(e); }
@@ -734,6 +737,7 @@ function apkAyarCiz() {
   $('apkIndir').hidden = APK || !/Android/i.test(navigator.userAgent);
   $('apkAyar').hidden = !APK;
   if (!APK) return;
+  $('hatirlatNot').textContent = 'Seçtiğin vakitler girince telefon sesli bildirim verir; uygulama kapalıyken de çalışır.';
   const acik = Android.sayacAcik(), izin = Android.bildirimIzniVar(), pil = Android.pilSerbest();
   $('ayarSayac').checked = acik;
   $('btnApkBildirim').hidden = !acik || izin;
@@ -759,7 +763,7 @@ function bildirimDurumYaz() {
 }
 $('btnAyarlar').onclick = () => { ayarlariCiz(); $('ayarPerde').hidden = false; };
 $('ayarOtoKonum').onchange = () => { d.ayar.otoKonum = $('ayarOtoKonum').checked; kaydet(); };
-$('ayarOnce').onchange = () => { d.ayar.once = +$('ayarOnce').value; kaydet(); };
+$('ayarOnce').onchange = () => { d.ayar.once = +$('ayarOnce').value; kaydet(); apkVakitGonder(); };
 $('ayarBaslangic').onchange = () => {
   const v = $('ayarBaslangic').value;
   if (!v) return;

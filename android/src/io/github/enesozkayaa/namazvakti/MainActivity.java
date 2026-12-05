@@ -115,6 +115,7 @@ public class MainActivity extends Activity {
         /** Web uygulaması vakitleri verir: {"yer":"…","gunler":[{"t":"2026-12-05","v":["06:41",…]}]} */
         @JavascriptInterface public void vakitleriKaydet(String json) {
             Vakitler.kaydet(MainActivity.this, json);
+            Hatirlatma.kur(MainActivity.this);
             ana.post(() -> SayacServisi.baslat(MainActivity.this));
         }
         @JavascriptInterface public boolean sayacAcik() { return Vakitler.acik(MainActivity.this); }

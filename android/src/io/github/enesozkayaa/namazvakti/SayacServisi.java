@@ -41,7 +41,12 @@ public class SayacServisi extends Service {
         @Override public void run() { guncelle(); zamanla(); }
     };
     private final BroadcastReceiver saat = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) { guncelle(); zamanla(); }
+        @Override public void onReceive(Context c, Intent i) {
+            String a = i.getAction();
+            if (Intent.ACTION_TIME_CHANGED.equals(a) || Intent.ACTION_TIMEZONE_CHANGED.equals(a)) Hatirlatma.kur(c);
+            sonAnahtar = "";
+            guncelle(); zamanla();
+        }
     };
     private boolean dinliyor = false;
     private int sonDakika = -2;
@@ -136,14 +141,14 @@ public class SayacServisi extends Service {
         if (s == null) {
             nb.setContentTitle("Namaz Vakti")
               .setContentText(Vakitler.veriVar(this) ? "Vakitler bitti. Güncellemek için uygulamayı bir kez aç." : "Vakitleri almak için uygulamayı bir kez aç.")
-              .setSmallIcon(Icon.createWithBitmap(simge(-1)));
+              .setSmallIcon(Icon.createWithBitmap(simge(this, -1)));
             return nb.build();
         }
         int dk = Vakitler.kalanDakika(s.zaman, simdi);
         String baslik = s.ad + " vaktine " + Vakitler.kalanYazi(dk) + " kaldı";
         String yer = s.yer.isEmpty() ? "" : "📍 " + s.yer + " · ";
         String yazi = yer + (s.sira == 1 ? "Güneş doğuşu saat " : s.ad + " ezanı saat ") + s.saat;
-        nb.setContentTitle(baslik).setContentText(yazi).setSmallIcon(Icon.createWithBitmap(simge(dk)));
+        nb.setContentTitle(baslik).setContentText(yazi).setSmallIcon(Icon.createWithBitmap(simge(this, dk)));
         return nb.build();
     }
 
@@ -151,8 +156,10 @@ public class SayacServisi extends Service {
      * Durum çubuğu simgesi (Android bunu beyaz gölge olarak çizer):
      * dk < 60 → içi dolu küçük kare, dakika sayısı kareden oyulmuş; aksi halde minik cami.
      */
-    private Bitmap simge(int dk) {
-        float yo = getResources().getDisplayMetrics().density;
+    static Bitmap camiSimgesi(Context ctx) { return simge(ctx, -1); }
+
+    static Bitmap simge(Context ctx, int dk) {
+        float yo = ctx.getResources().getDisplayMetrics().density;
         int n = Math.max(48, Math.round(24 * yo));
         Bitmap b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
