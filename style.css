@@ -239,3 +239,41 @@ input[type="date"], input[type="text"], input[type="number"], select {
 
 /* Android uygulaması indirme bağlantısı */
 a.apk-dugme { display: block; text-align: center; text-decoration: none; box-sizing: border-box; margin: 8px 0; }
+
+/* ---- Rekat sayacı ---- */
+#rkSiluet { display: flex; justify-content: center; gap: 18px; margin: 6px 0 2px; }
+.rk-yuz { position: relative; width: min(140px, 40vw); }
+.rk-kisi { display: block; width: 100%; height: auto; }
+.rk-kisi .ten { fill: #d9b28c; }
+.rk-kisi .ceket { fill: #2b3b6e; stroke: #5d74b8; stroke-width: 1; }
+.rk-kisi .gomlek { fill: #e8ecf7; }
+.rk-kisi .yaka { fill: #3a4d8a; }
+.rk-kisi .dikis { stroke: #5d74b8; stroke-width: 1; }
+.rk-kisi .pantolon { fill: #3b3f4c; stroke: #646a7d; stroke-width: 1; }
+.rk-kisi .yuz-ad { fill: var(--soluk); font-size: 11px; text-anchor: middle; }
+.rk-cep {
+  position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0; border-radius: 50%;
+  border: 2px dashed #ffffffaa; background: #ffffff22; box-shadow: 0 0 0 3px #00000044;
+}
+.rk-cep.iyi { border-color: #6fe3a0; }
+.rk-cep.ogrenildi { border-style: solid; }
+.rk-cep.ogrenildi::after { content: '✓'; position: absolute; right: -6px; top: -8px; font-size: 13px; font-weight: 900; color: var(--yesil); }
+.rk-cep.secili { background: var(--altin); border: 2px solid #fff; box-shadow: 0 0 0 4px #e9c46a66, 0 0 16px #e9c46a; }
+.rk-cep-ad { text-align: center; margin: 6px 0 0; font-size: 15.5px; }
+.rk-rozet { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #6fe3a022; border: 1px solid #6fe3a088; color: var(--yesil); white-space: nowrap; }
+.rk-basla { display: block; width: 100%; margin-top: 12px; }
+.rk-sure { font-size: 48px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--altin2); margin: 4px 0; }
+.rk-sayi { text-align: center; font-size: 22px; margin: 4px 0 8px; }
+.rk-sayi b { font-size: 56px; line-height: 1; }
+.rk-sayi.iyi b { color: var(--yesil); }
+.rk-sayi.kotu b { color: var(--kirmizi); }
+.rk-serit { position: relative; height: 22px; margin: 12px 0 6px; border-radius: 8px; background: #ffffff10; overflow: hidden; }
+.rk-serit i { position: absolute; top: 0; bottom: 0; }
+.rk-lejant { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--soluk); }
+.rk-lejant i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.rk-adimlar li { padding-left: 2px; }
+#rkGecmis { list-style: none; margin: 0; padding: 0; }
+#rkGecmis li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid #ffffff12; font-size: 15px; }
+#rkGecmis li:first-child { border-top: 0; }
+#rkGecmis small { display: block; color: var(--soluk); font-size: 12.5px; }
+#rkGecmis b { white-space: nowrap; font-size: 14px; }

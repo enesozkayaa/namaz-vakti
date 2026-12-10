@@ -147,6 +147,17 @@ public class MainActivity extends Activity {
                 } catch (Exception e) { ayarlariAc(); }
             });
         }
+        // ---- Rekat sayacı ----
+        @JavascriptInterface public void rekatBasla(String ad) { RekatServisi.baslat(MainActivity.this, RekatServisi.BASLA, ad); }
+        @JavascriptInterface public void rekatOgret() { RekatServisi.baslat(MainActivity.this, RekatServisi.OGRET, "Öğretme"); }
+        @JavascriptInterface public void rekatBitir() { RekatServisi.baslat(MainActivity.this, RekatServisi.BITIR, null); }
+        @JavascriptInterface public String rekatDurum() { return RekatServisi.durumJson(MainActivity.this); }
+        @JavascriptInterface public String rekatKayit() { return RekatServisi.kayit(MainActivity.this); }
+        @JavascriptInterface public void rekatSil() { RekatServisi.sil(MainActivity.this); }
+        @JavascriptInterface public boolean rekatSensorVar() {
+            android.hardware.SensorManager sm = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
+            return sm != null && sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) != null;
+        }
         @JavascriptInterface public String surum() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
         }

@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
@@ -42,6 +43,16 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Bir sonraki namaz vaktine kalan süreyi bildirim çubuğunda gösterir" />
+        </service>
+
+        <!-- Rekat sayacı: namazda cepteki telefonun hareket sensörünü kaydeder -->
+        <service
+            android:name=".RekatServisi"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Namaz kılarken cepteki telefonun hareket sensörüyle rekat sayısını kaydeder" />
         </service>
 
         <!-- Vakit hatırlatması (uygulama kapalıyken de) -->

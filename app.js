@@ -192,6 +192,7 @@ function sayfaAc(s) {
   if (s === 'takvim') takvimCiz();
   if (s === 'kildim') kildimCiz();
   if (s === 'kible') kibleCiz();
+  if (s === 'rekat' && window.rekatCiz) rekatCiz();
   if (s === 'zikir') { zikirCiz(); ekranAcik(true); } else ekranAcik(false);
 }
 
