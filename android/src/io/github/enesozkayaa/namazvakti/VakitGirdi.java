@@ -1,5 +1,6 @@
 package io.github.enesozkayaa.namazvakti;
 
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -128,7 +129,59 @@ public class VakitGirdi extends BroadcastReceiver {
         try { nm.notify(NO, nb.build()); } catch (Exception e) { /* izin yok */ }
     }
 
+    static final String CAL = "cal";
+
+    /**
+     * Bir sonraki "vakit girdi" ya da "X dakika kaldı" anına alarm kurar.
+     * Sayacın dakika güncellemesine güvenmek yetmedi (bazı telefonlar arka planı uyutuyor);
+     * alarm o an kesin uyandırır, ekran açıksa bildirim çıkar, kapalıysa sessizce geçer.
+     */
+    static void kur(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        Intent i = new Intent(c, VakitGirdi.class).setAction(CAL);
+        PendingIntent pi = PendingIntent.getBroadcast(c, 4, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        am.cancel(pi);
+        long simdi = System.currentTimeMillis(), once = onceDakika(c) * 60000L;
+        long enYakin = 0, vakit = 0; int sira = -1, dk = 0;
+        try {
+            JSONArray g = new JSONObject(c.getSharedPreferences(Vakitler.DEPO, Context.MODE_PRIVATE).getString("veri", "{}")).getJSONArray("gunler");
+            for (int a = 0; a < g.length() && enYakin == 0; a++) {
+                String[] t = g.getJSONObject(a).getString("t").split("-");
+                JSONArray v = g.getJSONObject(a).getJSONArray("v");
+                for (int k = 0; k < 6 && k < v.length(); k++) {
+                    String[] s = v.getString(k).trim().split(":");
+                    Calendar cal = Calendar.getInstance(); cal.clear();
+                    cal.set(Integer.parseInt(t[0]), Integer.parseInt(t[1]) - 1, Integer.parseInt(t[2]), Integer.parseInt(s[0]), Integer.parseInt(s[1]), 0);
+                    long z = cal.getTimeInMillis();
+                    // önce "kaldı" anı, sonra vaktin kendisi
+                    if (once > 0 && z - once > simdi + 1000) { enYakin = z - once; vakit = z; sira = k; dk = (int) (once / 60000); break; }
+                    if (z > simdi + 1000) { enYakin = z; vakit = z; sira = k; dk = 0; break; }
+                }
+            }
+        } catch (Exception e) { return; }
+        if (enYakin == 0) return;
+        i.putExtra("an", enYakin).putExtra("vakit", vakit).putExtra("sira", sira).putExtra("dk", dk);
+        pi = PendingIntent.getBroadcast(c, 4, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        try {
+            boolean tam = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+            if (tam && Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, enYakin, pi);
+            else if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, enYakin, pi);
+            else am.setExact(AlarmManager.RTC_WAKEUP, enYakin, pi);
+        } catch (Exception e) {
+            try { am.set(AlarmManager.RTC_WAKEUP, enYakin, pi); } catch (Exception e2) { /* olmadı */ }
+        }
+    }
+
     @Override public void onReceive(Context c, Intent i) {
-        if (KAPAT.equals(i.getAction())) ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(NO);
+        if (KAPAT.equals(i.getAction())) { ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(NO); return; }
+        if (CAL.equals(i.getAction())) {
+            long an = i.getLongExtra("an", 0), vakit = i.getLongExtra("vakit", 0), simdi = System.currentTimeMillis();
+            int sira = i.getIntExtra("sira", -1), dk = i.getIntExtra("dk", 0);
+            // Ekran açıksa ve alarm geç kalmadıysa (2 dakikadan fazla) göster
+            if (ekranAcik(c) && simdi - an < 120000) {
+                if (dk > 0) kalaGoster(c, sira, vakit, dk); else goster(c, sira, vakit);
+            }
+            kur(c);
+        }
     }
 }

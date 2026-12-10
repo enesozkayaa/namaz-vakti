@@ -29,6 +29,7 @@ public class Hatirlatma extends BroadcastReceiver {
 
     /** Sıradaki hatırlatmayı kur (vakitler/ayarlar değişince, açılışta, çaldıktan sonra çağrılır). */
     public static void kur(Context c) {
+        VakitGirdi.kur(c);  // ekran açıkken üstten çıkan "vakit girdi / X dakika kaldı" alarmı
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         Intent i = new Intent(c, Hatirlatma.class);
         PendingIntent pi = PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

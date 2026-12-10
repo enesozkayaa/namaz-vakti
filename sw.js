@@ -4,7 +4,7 @@
 // Vakitler burada saklanmaz (uygulama kendisi telefona kaydeder).
 // =============================================================
 
-const ONBELLEK = 'namaz-vakti-v6';
+const ONBELLEK = 'namaz-vakti-v7';
 const DOSYALAR = [
   './', 'index.html', 'style.css', 'app.js', 'vakit-hesap.js',
   'manifest.webmanifest', 'ikonlar/ikon-192.png', 'ikonlar/ikon-512.png',
