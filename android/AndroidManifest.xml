@@ -47,6 +47,9 @@
         <!-- Vakit hatırlatması (uygulama kapalıyken de) -->
         <receiver android:name=".Hatirlatma" android:exported="false" />
 
+        <!-- "Vakit girdi" bildirimindeki Kapat düğmesi -->
+        <receiver android:name=".VakitGirdi" android:exported="false" />
+
         <!-- Telefon açılınca / uygulama güncellenince sayacı yeniden başlat -->
         <receiver
             android:name=".Acilis"

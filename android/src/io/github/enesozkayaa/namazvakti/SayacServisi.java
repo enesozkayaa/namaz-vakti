@@ -51,6 +51,8 @@ public class SayacServisi extends Service {
     private boolean dinliyor = false;
     private int sonDakika = -2;
     private String sonAnahtar = "";
+    private long sonHedef = 0, sonBakis = 0;  // vakit girdi bildirimi için: önceki hedef ve son güncelleme anı
+    private int sonSira = -1;
 
     /** Sayacı başlat (ya da vakitler değişince yenile). Kapalıysa durdurur. */
     public static void baslat(Context c) {
@@ -121,6 +123,14 @@ public class SayacServisi extends Service {
     private void guncelle() {
         long simdi = System.currentTimeMillis();
         Vakitler.Siradaki s = Vakitler.siradaki(this, simdi);
+        // Sıradaki vakit az önce girdiyse ve ekran o sırada açıktıysa üstten bildirim göster.
+        // Ekran kapalıyken TIME_TICK gelmez; sonBakis eski kalır, bildirim çıkmaz.
+        if (s != null && sonHedef > 0 && s.zaman != sonHedef && simdi >= sonHedef && simdi - sonHedef < 90000
+                && sonBakis >= sonHedef - 75000 && VakitGirdi.ekranAcik(this)) {
+            VakitGirdi.goster(this, sonSira, sonHedef);
+        }
+        if (s != null) { sonHedef = s.zaman; sonSira = s.sira; }
+        sonBakis = simdi;
         String anahtar = s == null ? "yok" : s.zaman + "/" + Vakitler.kalanDakika(s.zaman, simdi);
         if (anahtar.equals(sonAnahtar)) return;  // dakika değişmedi
         sonAnahtar = anahtar;

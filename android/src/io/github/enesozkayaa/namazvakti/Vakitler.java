@@ -72,15 +72,15 @@ public final class Vakitler {
         return null;
     }
 
-    /** Kalan dakika (yukarı yuvarlanmış: 58 dk 10 sn → 59) */
+    /** Kalan dakika (aşağı yuvarlanmış: 1:08:48 → 68, saat gibi) */
     public static int kalanDakika(long zaman, long simdi) {
-        return (int) Math.max(0, (zaman - simdi + 59999) / 60000);
+        return (int) Math.max(0, (zaman - simdi) / 60000);
     }
 
     /** "2 saat 15 dakika" / "59 dakika" / "1 saat" */
     public static String kalanYazi(int dk) {
         int s = dk / 60, d = dk % 60;
-        if (s == 0) return d + " dakika";
+        if (s == 0) return d == 0 ? "1 dakikadan az" : d + " dakika";
         if (d == 0) return s + " saat";
         return s + " saat " + d + " dakika";
     }

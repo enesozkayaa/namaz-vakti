@@ -1,0 +1,102 @@
+package io.github.enesozkayaa.namazvakti;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.drawable.Icon;
+import android.os.Build;
+import android.os.PowerManager;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.Calendar;
+
+/**
+ * Vakit girdiği an, ekran açıksa (telefon kullanılıyorsa) üstten açılan bildirim:
+ * "🕌 İkindi vakti girdi". Çarpıya basınca ya da sağa/sola itince kapanır.
+ * Ekran kapalıyken gösterilmez (sayaç servisi ekran kapalıyken çalışmaz).
+ */
+public class VakitGirdi extends BroadcastReceiver {
+    static final String KANAL = "vakit_girdi", KAPAT = "kapat";
+    static final int NO = 3;
+
+    static boolean ekranAcik(Context c) {
+        PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        return pm != null && pm.isInteractive();
+    }
+
+    /** Aynı vakit için "zil" hatırlatması (0 dakika önce) zaten çalacaksa ikinci bildirimi gösterme */
+    static boolean zilVar(Context c, int sira) {
+        try {
+            JSONObject o = new JSONObject(c.getSharedPreferences(Vakitler.DEPO, Context.MODE_PRIVATE).getString("veri", "{}"));
+            JSONArray h = o.optJSONArray("hatirlat");
+            return h != null && h.optBoolean(sira, false) && o.optInt("once", 0) == 0;
+        } catch (Exception e) { return false; }
+    }
+
+    static boolean ramazanMi(Context c, long vakit) {
+        try {
+            Calendar cal = Calendar.getInstance(); cal.setTimeInMillis(vakit);
+            String gun = String.format("%04d-%02d-%02d", cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH));
+            JSONArray g = new JSONObject(c.getSharedPreferences(Vakitler.DEPO, Context.MODE_PRIVATE).getString("veri", "{}")).getJSONArray("gunler");
+            for (int i = 0; i < g.length(); i++) if (gun.equals(g.getJSONObject(i).optString("t"))) return g.getJSONObject(i).optInt("r", 0) == 1;
+        } catch (Exception e) { /* yok */ }
+        return false;
+    }
+
+    static void goster(Context c, int sira, long vakit) {
+        if (sira < 0 || sira > 5) return;
+        SharedPreferences p = c.getSharedPreferences(Vakitler.DEPO, Context.MODE_PRIVATE);
+        if (p.getLong("sonGirdi", 0) == vakit) return;  // bu vakit için zaten gösterildi
+        p.edit().putLong("sonGirdi", vakit).apply();
+        if (zilVar(c, sira)) return;
+
+        boolean ram = ramazanMi(c, vakit);
+        String ad = Vakitler.ADLAR[sira], baslik;
+        if (sira == 1) baslik = "Güneş doğdu: sabah namazının vakti çıktı";
+        else if (sira == 4 && ram) baslik = "İftar vakti! Akşam vakti girdi";
+        else if (sira == 0 && ram) baslik = "İmsak vakti girdi: sahur bitti";
+        else baslik = ad + " vakti girdi";
+        Calendar cal = Calendar.getInstance(); cal.setTimeInMillis(vakit);
+        String saat = String.format("%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE));
+        String yer = "";
+        try { yer = new JSONObject(p.getString("veri", "{}")).optString("yer", ""); } catch (Exception e) { /* yok */ }
+
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(KANAL) == null) {
+            // Üstten açılması için yüksek önem; ses yok, kısa titreşim
+            NotificationChannel k = new NotificationChannel(KANAL, "Vakit girdi", NotificationManager.IMPORTANCE_HIGH);
+            k.setDescription("Telefonu kullanırken vakit girince ekranın üstünde kısa bir bildirim gösterir");
+            k.setSound(null, null);
+            k.enableVibration(true);
+            k.setVibrationPattern(new long[] { 0, 250 });
+            k.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            nm.createNotificationChannel(k);
+        }
+        Intent ac = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent pi = PendingIntent.getActivity(c, 3, ac, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent kapat = PendingIntent.getBroadcast(c, 3, new Intent(c, VakitGirdi.class).setAction(KAPAT), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, KANAL) : new Notification.Builder(c);
+        nb.setContentTitle("🕌 " + baslik)
+          .setContentText((yer.isEmpty() ? "" : "📍 " + yer + " · ") + (sira == 1 ? "Güneş " : ad + " ") + saat)
+          .setSmallIcon(Icon.createWithBitmap(SayacServisi.camiSimgesi(c)))
+          .setAutoCancel(true).setContentIntent(pi).setWhen(vakit).setShowWhen(true)
+          .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PUBLIC)
+          .setColor(Color.parseColor("#c9a227"))
+          .addAction(new Notification.Action.Builder(null, "✕ Kapat", kapat).build());
+        if (Build.VERSION.SDK_INT >= 26) nb.setTimeoutAfter(30 * 60000L);  // yarım saat sonra kendiliğinden kalksın
+        if (Build.VERSION.SDK_INT < 26) nb.setPriority(Notification.PRIORITY_HIGH).setVibrate(new long[] { 0, 250 });
+        try { nm.notify(NO, nb.build()); } catch (Exception e) { /* izin yok */ }
+    }
+
+    @Override public void onReceive(Context c, Intent i) {
+        if (KAPAT.equals(i.getAction())) ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(NO);
+    }
+}
