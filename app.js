@@ -852,3 +852,17 @@ async function basla() {
   if (d.ayar.otoKonum) konumuGuncelle(false).catch(e => console.warn('Konum:', e.message));
 }
 basla();
+
+// Sürüm: altta ve ayarlarda yazar. Telefon uygulamasında kurulu sürüm eskiyse yenisini haber verir.
+(async function surumYaz() {
+  let son = null;
+  try { son = (await (await fetch('surum.json', { cache: 'no-store' })).json()).surum; } catch (e) { /* çevrimdışı */ }
+  let yazi;
+  if (APK) {
+    let kurulu = '?';
+    try { kurulu = Android.surum(); } catch (e) { /* eski uygulama */ }
+    yazi = `Namaz Vakti · uygulama sürümü ${kurulu}`;
+    if (son && kurulu !== '?' && son.localeCompare(kurulu, undefined, { numeric: true }) > 0) yazi += ` · yeni sürüm ${son} var, siteden indirip üstüne kurabilirsin`;
+  } else yazi = `Namaz Vakti · sürüm ${son || '?'}`;
+  document.querySelectorAll('.surum-yazi').forEach(p => { p.textContent = yazi; });
+})();
