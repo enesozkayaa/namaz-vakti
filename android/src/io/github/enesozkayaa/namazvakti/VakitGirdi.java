@@ -39,7 +39,7 @@ public class VakitGirdi extends BroadcastReceiver {
         try {
             JSONObject o = new JSONObject(c.getSharedPreferences(Vakitler.DEPO, Context.MODE_PRIVATE).getString("veri", "{}"));
             JSONArray h = o.optJSONArray("hatirlat");
-            return h != null && h.optBoolean(sira, false) && o.optInt("once", 0) == dk;
+            return h != null && h.optBoolean(sira, false) && (dk == 0 || o.optInt("once", 0) == dk);  // zil vakit girince her zaman çalar
         } catch (Exception e) { return false; }
     }
 

@@ -334,7 +334,8 @@ function hatirlatmaKontrol() {
   const once = +d.ayar.once || 0;
   // eski kayıtları temizle
   Object.keys(d.calindi).forEach(a => { if (!a.startsWith(bugun.tarih)) delete d.calindi[a]; });
-  VAKITLER.forEach(v => {
+  // "X dakika önce" seçiliyse önce o an, vakit girince de bir kez daha
+  VAKITLER.forEach(v => (once ? [once, 0] : [0]).forEach(once => {
     if (!d.ayar.hatirlat[v.k]) return;
     const hedef = new Date(vakitTarihi(bugun, v.k) - once * 60000);
     const anahtar = `${bugun.tarih}-${v.k}-${once}`;
@@ -343,7 +344,7 @@ function hatirlatmaKontrol() {
       d.calindi[anahtar] = 1; kaydet();
       const ram = ramazanMi(bugun);
       let yazi;
-      if (once) yazi = `${v.ad} vaktine ${once} dakika kaldı (${bugun.v[v.k]})`;
+      if (once) yazi = `${v.k === 'gunes' ? 'Güneşin doğmasına' : v.ad + ' vaktine'} ${once} dakika kaldı (${bugun.v[v.k]})`;
       else if (v.k === 'imsak') yazi = ram ? 'İmsak vakti: sahur bitti, sabah namazı vakti girdi' : 'İmsak: sabah namazı vakti girdi';
       else if (v.k === 'gunes') yazi = 'Güneş doğdu: sabah namazının vakti çıktı';
       else if (v.k === 'aksam' && ram) yazi = 'İftar vakti! Akşam namazı vakti girdi';
@@ -353,7 +354,7 @@ function hatirlatmaKontrol() {
       zil();
       bildir('Namaz Vakti', `${yazi} • ${yerAdi(d.yer)}`);
     }
-  });
+  }));
 }
 
 // ---------- Takvim ----------

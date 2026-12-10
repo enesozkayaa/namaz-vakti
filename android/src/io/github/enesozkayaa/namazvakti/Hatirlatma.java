@@ -71,7 +71,9 @@ public class Hatirlatma extends BroadcastReceiver {
                     cal.set(Integer.parseInt(t[0]), Integer.parseInt(t[1]) - 1, Integer.parseInt(t[2]),
                         Integer.parseInt(s[0]), Integer.parseInt(s[1]), 0);
                     long vakit = cal.getTimeInMillis(), an = vakit - once;
-                    if (an > simdi + 1000) return new long[] { an, k, vakit, g.optInt("r", 0) };
+                    // "X dakika önce" seçiliyse önce o an, sonra vaktin kendisinde de çalar
+                    if (once > 0 && an > simdi + 1000) return new long[] { an, k, vakit, g.optInt("r", 0) };
+                    if (vakit > simdi + 1000) return new long[] { vakit, k, vakit, g.optInt("r", 0) };
                 }
             }
         } catch (Exception e) { /* bozuk kayıt */ }
@@ -93,7 +95,7 @@ public class Hatirlatma extends BroadcastReceiver {
         String saat = String.format("%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE));
         int kalan = (int) Math.round((vakit - simdi) / 60000.0);
         String yazi;
-        if (kalan >= 1) yazi = ad + " vaktine " + kalan + " dakika kaldı (" + saat + ")";
+        if (kalan >= 1) yazi = (sira == 1 ? "Güneşin doğmasına " : ad + " vaktine ") + kalan + " dakika kaldı (" + saat + ")";
         else if (sira == 0) yazi = ramazan ? "İmsak vakti: sahur bitti, sabah namazı vakti girdi" : "İmsak: sabah namazı vakti girdi";
         else if (sira == 1) yazi = "Güneş doğdu: sabah namazının vakti çıktı";
         else if (sira == 4 && ramazan) yazi = "İftar vakti! Akşam namazı vakti girdi";
@@ -117,7 +119,7 @@ public class Hatirlatma extends BroadcastReceiver {
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, KANAL) : new Notification.Builder(c);
         nb.setContentTitle("🕌 " + yazi).setContentText(yer.isEmpty() ? "Namaz Vakti" : "📍 " + yer)
           .setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(SayacServisi.camiSimgesi(c)))
-          .setAutoCancel(true).setContentIntent(pi).setWhen(vakit).setShowWhen(true)
+          .setAutoCancel(true).setContentIntent(pi).setWhen(simdi).setShowWhen(true)
           .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PUBLIC)
           .setColor(android.graphics.Color.parseColor("#c9a227"));
         if (Build.VERSION.SDK_INT < 26) nb.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
