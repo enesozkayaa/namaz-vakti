@@ -16,6 +16,7 @@ function varsayilan() {
       otoKonum: true,
       hatirlat: { imsak: false, gunes: false, ogle: true, ikindi: true, aksam: true, yatsi: true },
       once: 0,
+      ekranOnce: 45,             // APK: ekran açıkken vakitten kaç dakika önce üstten haber versin (0 = sadece vakit girince)
       baslangicAn: Date.now(),   // bundan önce vakti girenler kırmızı görünmez
     },
     yer: null,          // {ulke:{id,ad}, sehir:{id,ad}, ilce:{id,ad}, yaklasik, konumAni:{lat,lon}}
@@ -723,7 +724,7 @@ function apkVakitGonder() {
   const l = gunler().filter(g => g.tarih >= dun).slice(0, 45).map(g => ({ t: g.tarih, v: VAKITLER.map(v => g.v[v.k]), r: ramazanMi(g) ? 1 : 0 }));
   if (!l.length) return;
   // hatirlat: hangi vakitlerde sesli bildirim, once: kaç dakika önce (uygulama kapalıyken de telefon çalar)
-  const j = JSON.stringify({ yer: yerAdi(d.yer), gunler: l, hatirlat: VAKITLER.map(v => !!d.ayar.hatirlat[v.k]), once: +d.ayar.once || 0 });
+  const j = JSON.stringify({ yer: yerAdi(d.yer), gunler: l, hatirlat: VAKITLER.map(v => !!d.ayar.hatirlat[v.k]), once: +d.ayar.once || 0, uyari: d.ayar.ekranOnce ?? 45 });
   if (j === apkSon) return;
   apkSon = j;
   try { Android.vakitleriKaydet(j); } catch (e) { console.warn(e); }
@@ -740,6 +741,7 @@ function apkAyarCiz() {
   $('hatirlatNot').textContent = 'Seçtiğin vakitler girince telefon sesli bildirim verir; uygulama kapalıyken de çalışır.';
   const acik = Android.sayacAcik(), izin = Android.bildirimIzniVar(), pil = Android.pilSerbest();
   $('ayarSayac').checked = acik;
+  $('ayarEkranOnce').value = String(d.ayar.ekranOnce ?? 45);
   $('btnApkBildirim').hidden = !acik || izin;
   $('btnApkPil').hidden = !acik || pil;
   $('apkDurum').textContent = !acik ? 'Kapalı.'
@@ -752,6 +754,7 @@ if (APK) {
   $('ayarSayac').onchange = () => { Android.sayacAyarla($('ayarSayac').checked); setTimeout(apkAyarCiz, 300); };
   $('btnApkBildirim').onclick = () => Android.bildirimIzniIste();
   $('btnApkPil').onclick = () => Android.pilAyariAc();
+  $('ayarEkranOnce').onchange = () => { d.ayar.ekranOnce = +$('ayarEkranOnce').value; kaydet(); apkVakitGonder(); };
 }
 function bildirimDurumYaz() {
   const el = $('bildirimDurum');

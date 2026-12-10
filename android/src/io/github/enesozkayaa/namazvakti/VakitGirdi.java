@@ -33,11 +33,12 @@ public class VakitGirdi extends BroadcastReceiver {
     }
 
     /** Aynı vakit için "zil" hatırlatması (0 dakika önce) zaten çalacaksa ikinci bildirimi gösterme */
-    static boolean zilVar(Context c, int sira) {
+    static boolean zilVar(Context c, int sira) { return zilVar(c, sira, 0); }
+    static boolean zilVar(Context c, int sira, int dk) {
         try {
             JSONObject o = new JSONObject(c.getSharedPreferences(Vakitler.DEPO, Context.MODE_PRIVATE).getString("veri", "{}"));
             JSONArray h = o.optJSONArray("hatirlat");
-            return h != null && h.optBoolean(sira, false) && o.optInt("once", 0) == 0;
+            return h != null && h.optBoolean(sira, false) && o.optInt("once", 0) == dk;
         } catch (Exception e) { return false; }
     }
 
@@ -69,6 +70,37 @@ public class VakitGirdi extends BroadcastReceiver {
         String yer = "";
         try { yer = new JSONObject(p.getString("veri", "{}")).optString("yer", ""); } catch (Exception e) { /* yok */ }
 
+        gonder(c, "🕌 " + baslik, (yer.isEmpty() ? "" : "📍 " + yer + " · ") + (sira == 1 ? "Güneş " : ad + " ") + saat, vakit);
+    }
+
+    /** Ayarlanan dakika (web ayarından "uyari"); yoksa 45 */
+    static int onceDakika(Context c) {
+        try { return new JSONObject(c.getSharedPreferences(Vakitler.DEPO, Context.MODE_PRIVATE).getString("veri", "{}")).optInt("uyari", 45); }
+        catch (Exception e) { return 45; }
+    }
+
+    /** "Akşam vaktine 45 dakika kaldı" */
+    static void kalaGoster(Context c, int sira, long vakit, int dk) {
+        if (sira < 0 || sira > 5) return;
+        SharedPreferences p = c.getSharedPreferences(Vakitler.DEPO, Context.MODE_PRIVATE);
+        String anahtar = vakit + "/" + dk;
+        if (anahtar.equals(p.getString("sonKala", ""))) return;
+        p.edit().putString("sonKala", anahtar).apply();
+        if (zilVar(c, sira, dk)) return;  // aynı anda sesli hatırlatma zaten geliyor
+        boolean ram = ramazanMi(c, vakit);
+        String ad = Vakitler.ADLAR[sira], sure = Vakitler.kalanYazi(dk), baslik;
+        if (sira == 1) baslik = "Güneşin doğmasına " + sure + " kaldı";
+        else if (sira == 4 && ram) baslik = "İftara " + sure + " kaldı";
+        else if (sira == 0 && ram) baslik = "Sahurun bitmesine " + sure + " kaldı";
+        else baslik = ad + " vaktine " + sure + " kaldı";
+        Calendar cal = Calendar.getInstance(); cal.setTimeInMillis(vakit);
+        String saat = String.format("%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE));
+        String yer = "";
+        try { yer = new JSONObject(p.getString("veri", "{}")).optString("yer", ""); } catch (Exception e) { /* yok */ }
+        gonder(c, "⏳ " + baslik, (yer.isEmpty() ? "" : "📍 " + yer + " · ") + (sira == 1 ? "Güneş " : ad + " ") + saat, System.currentTimeMillis());
+    }
+
+    static void gonder(Context c, String baslik, String yazi, long zaman) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(KANAL) == null) {
             // Üstten açılması için yüksek önem; ses yok, kısa titreşim
@@ -84,10 +116,10 @@ public class VakitGirdi extends BroadcastReceiver {
         PendingIntent pi = PendingIntent.getActivity(c, 3, ac, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent kapat = PendingIntent.getBroadcast(c, 3, new Intent(c, VakitGirdi.class).setAction(KAPAT), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, KANAL) : new Notification.Builder(c);
-        nb.setContentTitle("🕌 " + baslik)
-          .setContentText((yer.isEmpty() ? "" : "📍 " + yer + " · ") + (sira == 1 ? "Güneş " : ad + " ") + saat)
+        nb.setContentTitle(baslik)
+          .setContentText(yazi)
           .setSmallIcon(Icon.createWithBitmap(SayacServisi.camiSimgesi(c)))
-          .setAutoCancel(true).setContentIntent(pi).setWhen(vakit).setShowWhen(true)
+          .setAutoCancel(true).setContentIntent(pi).setWhen(zaman).setShowWhen(true)
           .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PUBLIC)
           .setColor(Color.parseColor("#c9a227"))
           .addAction(new Notification.Action.Builder(null, "✕ Kapat", kapat).build());

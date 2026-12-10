@@ -231,6 +231,18 @@
         <h3>Bildirim çubuğu</h3>
         <label class="secenek"><input type="checkbox" id="ayarSayac"> <span>Sıradaki vakte kalan süreyi bildirim çubuğunda göster (1 saatten az kalınca üstte dakika yazar)</span></label>
         <p id="apkDurum" class="not"></p>
+        <label class="etiket" for="ayarEkranOnce">Telefonu kullanırken üstten haber ver</label>
+        <select id="ayarEkranOnce" class="tam-sec">
+          <option value="0">Sadece vakit girince</option>
+          <option value="5">Vakte 5 dakika kala da</option>
+          <option value="10">Vakte 10 dakika kala da</option>
+          <option value="15">Vakte 15 dakika kala da</option>
+          <option value="20">Vakte 20 dakika kala da</option>
+          <option value="30">Vakte 30 dakika kala da</option>
+          <option value="45">Vakte 45 dakika kala da</option>
+          <option value="60">Vakte 1 saat kala da</option>
+        </select>
+        <p class="not">Ekran açıksa "Akşam vaktine 45 dakika kaldı", "Akşam vakti girdi" gibi bildirim ekranın üstünde açılır; çarpıya basınca ya da yana itince kapanır. Ekran kapalıyken gelmez. Bildirim çubuğundaki sayaç açıkken çalışır.</p>
         <div class="dugmeler">
           <button id="btnApkBildirim" class="ikinci" hidden>📳 Bildirime izin ver</button>
           <button id="btnApkPil" class="ikinci" hidden>🔋 Pil kısıtlamasını kaldır</button>

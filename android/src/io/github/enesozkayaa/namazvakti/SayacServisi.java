@@ -129,6 +129,11 @@ public class SayacServisi extends Service {
                 && sonBakis >= sonHedef - 75000 && VakitGirdi.ekranAcik(this)) {
             VakitGirdi.goster(this, sonSira, sonHedef);
         }
+        // "Akşam vaktine 45 dakika kaldı": ayarlanan dakika eşiği tam şimdi geçildiyse ve ekran açıksa
+        if (s != null && sonHedef == s.zaman && sonBakis >= simdi - 75000 && VakitGirdi.ekranAcik(this)) {
+            int once = VakitGirdi.onceDakika(this), dk = Vakitler.kalanDakika(s.zaman, simdi), onceki = Vakitler.kalanDakika(s.zaman, sonBakis);
+            if (once > 0 && onceki >= once && dk < once && once - dk <= 1) VakitGirdi.kalaGoster(this, s.sira, s.zaman, once);
+        }
         if (s != null) { sonHedef = s.zaman; sonSira = s.sira; }
         sonBakis = simdi;
         String anahtar = s == null ? "yok" : s.zaman + "/" + Vakitler.kalanDakika(s.zaman, simdi);
