@@ -25,7 +25,7 @@ function varsayilan() {
     kildim: {},         // {'2026-12-04': {sabah:1, ...}}
     kazaEk: {},         // kaza borcuna eklenmiş kılınmayanlar
     kaza: { sabah: 0, ogle: 0, ikindi: 0, aksam: 0, yatsi: 0, vitir: 0 },
-    zikir: { ad: 'Sübhânallah', sayi: 0, hedef: 33, tur: 0 },
+    zikir: { ad: 'Sübhânallah', sayi: 0, hedef: 33, tur: 0, ses: !(typeof navigator.vibrate === 'function' && !/iPhone|iPad|iPod/.test(navigator.userAgent)) },
     calindi: {},        // bugün çalınan hatırlatmalar
   };
 }
@@ -320,6 +320,24 @@ function zil() {
   });
   if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
 }
+// Zikir sesi: titreşimi olmayan telefonlarda (iPhone) her dokunuşta küçük bir "tık", tur bitince hafif çift ton
+function zikirSes(tur) {
+  if (!d.zikir.ses) return;
+  sesHazirla();
+  if (!ac) return;
+  const t0 = ac.currentTime + 0.01;
+  const ton = (f, bas, sure, guc, tip = 'sine') => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = tip; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t0 + bas);
+    g.gain.linearRampToValueAtTime(guc, t0 + bas + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + bas + sure);
+    o.connect(g).connect(ac.destination);
+    o.start(t0 + bas); o.stop(t0 + bas + sure + 0.02);
+  };
+  if (tur) { ton(880, 0, 0.35, 0.18); ton(1318.5, 0.16, 0.5, 0.16); }
+  else ton(1500, 0, 0.045, 0.12, 'triangle');
+}
 async function bildir(baslik, govde) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const sec = { body: govde, icon: 'ikonlar/ikon-192.png', badge: 'ikonlar/ikon-192.png', tag: 'namaz-vakti', renotify: true };
@@ -611,6 +629,8 @@ function zikirCiz() {
   const z = d.zikir;
   $('zikirAd').value = z.ad;
   $('zikirHedef').value = String(z.hedef);
+  $('btnZikirSes').textContent = z.ses ? '🔊 Ses açık' : '🔇 Ses kapalı';
+  $('btnZikirSes').classList.toggle('acik', !!z.ses);
   $('zikirSayi').textContent = z.sayi;
   $('zikirHedefYazi').textContent = z.hedef ? `/ ${z.hedef}` : 'dokun';
   $('zikirTur').textContent = z.tur ? `${z.tur} tur tamamlandı (${z.tur * z.hedef + z.sayi} toplam)` : '';
@@ -621,9 +641,10 @@ $('zikirDugme').onclick = () => {
   if (z.hedef && z.sayi >= z.hedef) {
     z.tur++; z.sayi = 0;
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    zikirSes(true);
     $('zikirDugme').classList.add('tamam');
     setTimeout(() => $('zikirDugme').classList.remove('tamam'), 700);
-  } else if (navigator.vibrate) navigator.vibrate(12);
+  } else { if (navigator.vibrate) navigator.vibrate(12); zikirSes(false); }
   kaydet(); zikirCiz();
 };
 $('btnZikirGeri').onclick = () => {
@@ -638,6 +659,7 @@ $('btnZikirSifir').onclick = () => {
   d.zikir.sayi = 0; d.zikir.tur = 0; kaydet(); zikirCiz();
 };
 $('zikirAd').onchange = () => { d.zikir.ad = $('zikirAd').value; d.zikir.sayi = 0; d.zikir.tur = 0; kaydet(); zikirCiz(); };
+$('btnZikirSes').onclick = () => { d.zikir.ses = !d.zikir.ses; kaydet(); zikirCiz(); if (d.zikir.ses) zikirSes(false); };
 $('zikirHedef').onchange = () => { d.zikir.hedef = +$('zikirHedef').value; d.zikir.tur = 0; kaydet(); zikirCiz(); };
 
 // ---------- Yer seçimi penceresi ----------
