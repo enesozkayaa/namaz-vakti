@@ -118,11 +118,13 @@ public class VakitGirdi extends BroadcastReceiver {
             k.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(k);
         }
-        if (no == NO_GIRDI) sessizKanal(c);
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(SESSIZ_KANAL) != null) {
+            try { nm.deleteNotificationChannel(SESSIZ_KANAL); } catch (Exception e) { /* yok */ }  // 1.9'daki sessiz kanal artık yok
+        }
         Intent ac = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, 3, ac, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent kapat = PendingIntent.getBroadcast(c, no, new Intent(c, VakitGirdi.class).setAction(KAPAT).putExtra("no", no), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        String kanal = no == NO_GIRDI ? SESSIZ_KANAL : KANAL;
+        String kanal = KANAL;  // hem "kaldı" hem "girdi": telefonun moduna göre sesli / titreşimli / sessiz
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, kanal) : new Notification.Builder(c);
         nb.setContentTitle(baslik)
           .setContentText(yazi)
@@ -132,7 +134,7 @@ public class VakitGirdi extends BroadcastReceiver {
           .setColor(Color.parseColor("#c9a227")).setGroup("nv_uyari_" + no)
           .addAction(new Notification.Action.Builder(null, "✕ Kapat", kapat).build());
         if (Build.VERSION.SDK_INT >= 26) nb.setTimeoutAfter(30 * 60000L);  // yarım saat sonra kendiliğinden kalksın
-        if (Build.VERSION.SDK_INT < 26) { if (no == NO_GIRDI) nb.setPriority(Notification.PRIORITY_HIGH); else nb.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_SOUND).setVibrate(new long[] { 0, 250 }); }
+        if (Build.VERSION.SDK_INT < 26) nb.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_SOUND).setVibrate(new long[] { 0, 250 });
         try { nm.notify(no, nb.build()); } catch (Exception e) { /* izin yok */ }
     }
 
