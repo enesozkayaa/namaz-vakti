@@ -63,7 +63,7 @@ const REKAT = (() => {
     if (eksik.length) return { hata: `${eksik.map(k => DURUS[k]).join(', ')} sırasında telefon sabit durmadı. Telefon cepte oynamasın; sesli komutu duyunca harekete geç ve tekrar dene.` };
     const profil = {};
     Object.keys(top).forEach(k => { profil[k] = ort(top[k]); });
-    if (aci(profil.S, profil.K) < 20) return { hata: 'Bu cep yerinde secde ile kıyam ayırt edilemedi. Telefonu pantolonunun ön cebine koyup tekrar dene.' };
+    if (aci(profil.S, profil.K) < 12) return { hata: 'Bu cep yerinde secde ile kıyam ayırt edilemedi. Telefonu pantolonunun ön cebine koyup tekrar dene.' };
     return { profil, ayrim: ayrim(profil) };
   }
 
@@ -88,7 +88,7 @@ const REKAT = (() => {
    * Namaz kaydını incele.
    * beklenen: kaç rekat olmalı (2/3/4), farzMi: ilk oturuş vâcib mi uyarısı için
    */
-  function incele(metin, profil, beklenen) {
+  function sezgisel(metin, profil, beklenen) {
     const { bas, ornek: hepsi } = coz(metin);
     const ay = ayrim(profil);
     // Grup: ayrılamayan duruşlar birleşir (ör. pantolon cebinde rükû = kıyam)
@@ -194,7 +194,115 @@ const REKAT = (() => {
     };
   }
 
-  return { DURUS, OGRET_ADIM, coz, ogren, birlestir, ayrim, incele };
+  // ---------------------------------------------------------------
+  // Sıraya göre hizalama (asıl sayım):
+  // n rekatlık namazın duruş sırası bellidir: her rekat kıyam → rükû → kıyam → secde → otur → secde,
+  // (3-4 rekatlıda 2. rekattan sonra oturuş), en sonda oturuş. Kayıt 1, 2, 3… rekatlık sıralarla
+  // tek tek karşılaştırılır (her an sıradaki bir duruşa atanır, sıra bozulmaz, her duruşun en kısa
+  // süresi vardır); kayda en iyi uyan rekat sayısı seçilir. Tek tek anları tanımaktan çok daha sağlamdır:
+  // secde kıyama biraz benzese bile sıranın tamamı tutmazsa o rekat sayısı seçilmez.
+  // ---------------------------------------------------------------
+  function sablon(n, ilkOturus, adim) {
+    const s = (l, sn) => ({ l, m: Math.max(1, Math.round(sn * 10 / adim)) });
+    const r = [s('X', 0.1)];
+    for (let k = 1; k <= n; k++) {
+      // en kısa süreler (sn): kıyam 2 (Fatiha), rükû 0,8, doğrulma 0,3, secde 1,2, iki secde arası 0,3
+      r.push(s('K', 2), s('R', 0.8), s('K', 0.3), s('S', 1.2), s('O', 0.3), s('S', 1.2));
+      if (k === 2 && ilkOturus && n >= 3) r.push(s('O', 2.5));
+    }
+    r.push(s('O', 2), s('X', 0.1));
+    return r;
+  }
+
+  function hizala(mal, sab) {
+    const pos = [];
+    sab.forEach(x => { for (let i = 0; i < x.m; i++) pos.push({ l: x.l, son: i === x.m - 1 }); });
+    const P = pos.length, N = mal.length, INF = 1e18;
+    if (N < P) return { maliyet: INF, yol: [] };
+    let once = new Float64Array(P).fill(INF), simdi = new Float64Array(P);
+    const geri = new Uint8Array(N * P);
+    once[0] = mal[0][pos[0].l];
+    for (let t = 1; t < N; t++) {
+      const c = mal[t];
+      for (let p = 0; p < P; p++) {
+        const kal = pos[p].son ? once[p] : INF;
+        const ilerle = p > 0 ? once[p - 1] : INF;
+        if (kal <= ilerle) { simdi[p] = kal + c[pos[p].l]; geri[t * P + p] = 0; }
+        else { simdi[p] = ilerle + c[pos[p].l]; geri[t * P + p] = 1; }
+      }
+      const g = once; once = simdi; simdi = g;
+    }
+    const yol = new Array(N);
+    let p = P - 1;
+    for (let t = N - 1; t >= 0; t--) { yol[t] = pos[p].l; if (t > 0 && geri[t * P + p] === 1) p--; }
+    return { maliyet: once[P - 1], yol };
+  }
+
+  function incele(metin, profil, beklenen) {
+    const es = sezgisel(metin, profil, beklenen);   // eski sayım: kayıt kısa mı, uyarılar, karşılaştırma için
+    if (es.hata && !es.dilim) return es;
+    const { ornek: hepsi } = coz(metin);
+    const ay = ayrim(profil);
+    // Cepteki kısım (sezgisel ile aynı kesim)
+    let ornek = hepsi;
+    const yakinVar = hepsi.some(o => o.p === 1);
+    if (yakinVar) {
+      const i = hepsi.findIndex(o => o.p === 1);
+      let j = hepsi.length - 1;
+      while (j > i && hepsi[j].p !== 1) j--;
+      ornek = hepsi.slice(i, j + 1);
+    }
+    if (ornek.length) {
+      const kes = yakinVar ? 1 : 3, t0 = ornek[0].t, t1 = ornek[ornek.length - 1].t;
+      ornek = ornek.filter(o => o.t >= t0 + kes && o.t <= t1 - kes);
+    }
+    // Uzun kayıtlar seyreltilir (hız için en fazla ~4000 an)
+    const adim = Math.max(1, Math.ceil(ornek.length / 4000));
+    if (adim > 1) ornek = ornek.filter((o, i) => i % adim === 0);
+    // Her anın her duruşa uzaklığı (derece). Hareket anlarında az ağırlık; X = tanımsız (cebe koyma/çıkarma)
+    const mal = ornek.map(o => {
+      const w = o.s ? 1 : 0.35, r = {};
+      ['K', 'R', 'S', 'O'].forEach(l => { r[l] = Math.min(aci(o.v, profil[l]), 50) * w; });
+      r.X = 16 * w;
+      return r;
+    });
+    const enCok = Math.max(beklenen + 2, 5);
+    const sonuc = [];
+    for (let n = 1; n <= enCok; n++) {
+      const a = hizala(mal, sablon(n, true, adim));
+      const b = n >= 3 ? hizala(mal, sablon(n, false, adim)) : a;
+      sonuc.push({ n, maliyet: Math.min(a.maliyet, b.maliyet), ilk: n >= 3 ? a.maliyet <= b.maliyet : null, fark: Math.abs(a.maliyet - b.maliyet), yol: a.maliyet <= b.maliyet ? a.yol : b.yol });
+    }
+    sonuc.sort((x, y) => x.maliyet - y.maliyet);
+    const en = sonuc[0], ikinci = sonuc[1];
+    // Fark "derece × saniye" cinsinden: bir rekatlık secdeler kaçırılırsa ~100'ün üstünde olur
+    const ara = ikinci ? (ikinci.maliyet - en.maliyet) * adim / 10 : 999;
+    let guven = ara > 25 ? 'yuksek' : ara > 9 ? 'orta' : 'dusuk';
+
+    // Zaman şeridi: hizalamanın yolu
+    const dilim = [];
+    en.yol.forEach((l, i) => {
+      if (l === 'X') return;
+      const ll = l === 'R' && !ay.ruku ? 'K' : l === 'O' && !ay.oturus ? 'K' : l;
+      const t = (ornek[i].t - ornek[0].t);
+      const son = dilim[dilim.length - 1];
+      if (son && son.l === ll && t - son.bitis <= 0.3 * adim + 0.05) son.bitis = t;
+      else dilim.push({ l: ll, bas: t, bitis: t });
+    });
+    dilim.forEach(x => { x.sure = Math.round((x.bitis - x.bas + 0.1 * adim) * 10) / 10; x.bas = Math.round(x.bas * 10) / 10; delete x.bitis; });
+
+    const ilkOturus = en.n >= 3 && ay.oturus && en.fark * adim / 10 > 15 ? en.ilk : null;
+    const uyari = (es.uyari || []).filter(u => !/secde saydım/.test(u));
+    if (es.rekat && es.rekat !== en.n) guven = guven === 'yuksek' ? 'orta' : guven;
+    return {
+      rekat: en.n, guven, ara: Math.round(ara), ikinciRekat: ikinci ? ikinci.n : null,
+      nS: es.nS, rukuyaGore: es.rukuyaGore, kalkisaGore: es.kalkisaGore, sezgisel: es.rekat || null,
+      ilkOturus, sonOturus: es.sonOturus, uyari, ayrim: ay, dilim,
+      sure: es.sure, baslik: es.baslik, zaman: es.zaman,
+    };
+  }
+
+  return { DURUS, OGRET_ADIM, coz, ogren, birlestir, ayrim, incele, sezgisel };
 })();
 
 if (typeof module !== 'undefined') module.exports = REKAT;

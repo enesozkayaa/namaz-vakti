@@ -152,6 +152,19 @@
     $('rkSonuc').hidden = true;
     setTimeout(kontrol, 400);
   };
+  $('rkTekrar').onclick = () => {
+    const kayit = window.Android.rekatKayit() || '';
+    if (!kayit.startsWith('#namaz')) { serit('Telefonda yeniden sayılacak bir namaz kaydı yok (son kayıt öğretme olabilir).', 4000); return; }
+    const n = NAMAZLAR.find(x => x.id === r().kayitNamaz) || namaz();
+    const cepId = r().kayitCep || r().cep, p = REKAT.birlestir(r().profiller[cepId]);
+    if (!p) { serit('Bu kaydın cebi için öğretilmiş bilgi yok.', 4000); return; }
+    const s = REKAT.incele(kayit, p, n.r);
+    const kart = $('rkSonuc');
+    kart.hidden = false;
+    if (s.hata) kart.innerHTML = `<h2>📿 ${n.ad}</h2><p class="uyari">${s.hata}</p>`;
+    else sonucCiz(n, s, { cep: cepId });
+    kart.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   $('rkBitir').onclick = () => { window.Android.rekatBitir(); setTimeout(kontrol, 500); };
 
   // ---------- Kayıt sürerken / bitince ----------
@@ -233,12 +246,8 @@
     if (tamam) h += `<p>${n.ad} ${n.r} rekattır; ${s.rekat} rekat saydım.</p>`;
     else if (s.rekat < n.r) h += `<p class="uyari"><b>${s.rekat} rekat saydım, ${n.ad.toLocaleLowerCase('tr')} ${n.r} rekattır.</b><br>Selam verdikten sonra eksik kıldığını anladıysan ve namazı bozan bir şey (konuşmak, kıbleden dönmek gibi) yapmadıysan kalkıp eksik rekatı kıl ve sehiv secdesi yap. Namazı bozan bir şey yaptıysan namazı yeniden kıl.</p>`;
     else h += `<p class="uyari"><b>${s.rekat} rekat saydım, ${n.ad.toLocaleLowerCase('tr')} ${n.r} rekattır.</b><br>Fazla rekatın hükmü, son rekatta (${n.r}. rekattan sonra) oturup oturmadığına göre değişir. Emin değilsen bir hocaya danış.</p>`;
-    if (s.guven === 'dusuk') {
-      const parca = [`secdelere göre ${s.nS % 2 ? '~' + (s.nS / 2).toFixed(1) : s.nS / 2}`];
-      if (s.rukuyaGore != null) parca.push(`rükûlara göre ${s.rukuyaGore}`);
-      if (s.kalkisaGore != null) parca.push(`kalkışlara göre ${s.kalkisaGore}`);
-      h += `<p class="not">🤔 Tam emin değilim: ${parca.join(', ')}.</p>`;
-    }
+    if (s.guven === 'dusuk' && s.ikinciRekat) h += `<p class="not">🤔 Tam emin değilim; ikinci ihtimal <b>${s.ikinciRekat} rekat</b>. Telefon cepte oynamış olabilir.</p>`;
+    else if (s.guven === 'orta' && s.ikinciRekat) h += `<p class="not">Büyük ihtimalle ${s.rekat} rekat (daha az ihtimalle ${s.ikinciRekat}).</p>`;
     if (n.r >= 3 && s.ilkOturus === false) h += `<p class="uyari">⚠️ 2. rekattan sonra <b>oturuş görünmedi</b>. İlk oturuş unutulduysa sehiv secdesi gerekir.</p>`;
     else if (n.r >= 3 && s.ilkOturus === true) h += `<p class="not">✓ 2. rekattan sonra oturdun.</p>`;
     if (s.sonOturus === false) h += `<p class="not">Son oturuş net görünmedi (telefonu erken çıkarmış olabilirsin).</p>`;
@@ -250,13 +259,29 @@
     h += '<div class="rk-lejant">' + ['K', 'R', 'S', 'O'].filter(k => k !== 'R' || s.ayrim.ruku).filter(k => k !== 'O' || s.ayrim.oturus)
       .map(k => `<span><i style="background:${RENK[k]}"></i>${DURUS_AD[k]}</span>`).join('') + `<span>⏱️ ${Math.floor(s.sure / 60)} dk ${s.sure % 60} sn</span></div>`;
     h += `<div class="dugmeler"><button class="ikinci" data-geri="1">👍 Doğru saydı</button><button class="ikinci" data-geri="0">👎 Yanlış saydı</button></div><p class="not" id="rkGeriYazi"></p>`;
+    if (window.Android.paylas) h += `<button class="ikinci tam" id="rkPaylas">📤 Bu kaydı paylaş (yanlış saydıysa düzeltmek için)</button>`;
     kart.innerHTML = h;
+    if ($('rkPaylas')) $('rkPaylas').onclick = () => kayitPaylas(n, s, g);
     kart.querySelectorAll('[data-geri]').forEach(b => {
       b.onclick = () => {
         g.dogru = b.dataset.geri === '1'; kaydet(); gecmisCiz();
-        $('rkGeriYazi').textContent = g.dogru ? 'Teşekkürler 👍' : 'Telefon cepte oynamış olabilir. Bu cep için bir kez daha öğretirsen (öğretmeler birleşir) daha iyi tanır. Pantolonun ön cebi en güvenilir yerdir.';
+        $('rkGeriYazi').textContent = g.dogru ? 'Teşekkürler 👍' : 'Kaç rekat kıldığını yazıp aşağıdaki "Bu kaydı paylaş" ile kaydı gönderirsen sayımı senin hareketlerine göre düzeltebilirim. Bu arada bu cep için bir kez daha öğretmek de işe yarar (öğretmeler birleşir).';
       };
     });
+  }
+
+  // Ham kaydı (sensör açıları) paylaş: kişisel bilgi yok, sadece telefonun açıları ve zamanları
+  function kayitPaylas(n, s, g) {
+    const kayit = window.Android.rekatKayit();
+    const ust = [
+      'Namaz Vakti - rekat sayacı kaydı (hata ayıklama için)',
+      `Namaz: ${n.ad} (${n.r} rekat) · Sayım: ${s.rekat} · Güven: ${s.guven}/${s.ara} · 2. aday: ${s.ikinciRekat} · Eski yöntem: ${s.sezgisel}`,
+      `Cep: ${g.cep} · Öğretme sayısı: ${(r().profiller[g.cep] || []).length} · Sürüm: ${window.Android.surum ? window.Android.surum() : '?'}`,
+      'Profil: ' + JSON.stringify(REKAT.birlestir(r().profiller[g.cep])),
+      'Gerçekte kaç rekat kıldım: ?',
+      '----',
+    ].join('\n');
+    window.Android.paylas('Rekat sayacı kaydı', ust + '\n' + kayit);
   }
 
   function gecmisCiz() {

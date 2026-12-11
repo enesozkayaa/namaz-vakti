@@ -151,7 +151,7 @@ public class SayacServisi extends Service {
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, KANAL) : new Notification.Builder(this);
         nb.setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setContentIntent(pi)
           .setColor(Color.parseColor("#c9a227")).setVisibility(Notification.VISIBILITY_PUBLIC)
-          .setCategory(Notification.CATEGORY_STATUS);
+          .setCategory(Notification.CATEGORY_STATUS).setGroup("nv_sayac");
         if (Build.VERSION.SDK_INT < 26) nb.setPriority(Notification.PRIORITY_LOW);
         if (s == null) {
             nb.setContentTitle("Namaz Vakti")

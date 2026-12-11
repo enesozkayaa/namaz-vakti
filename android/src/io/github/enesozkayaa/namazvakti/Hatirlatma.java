@@ -25,7 +25,7 @@ import java.util.Calendar;
  */
 public class Hatirlatma extends BroadcastReceiver {
     static final String KANAL = "ezan";
-    static final int NO = 2;
+    static final int NO = 2, NO_GIRDI = 8;  // "X dakika kaldı" ve "vakit girdi" ayrı kutularda
 
     /** Sıradaki hatırlatmayı kur (vakitler/ayarlar değişince, açılışta, çaldıktan sonra çağrılır). */
     public static void kur(Context c) {
@@ -121,8 +121,8 @@ public class Hatirlatma extends BroadcastReceiver {
           .setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(SayacServisi.camiSimgesi(c)))
           .setAutoCancel(true).setContentIntent(pi).setWhen(simdi).setShowWhen(true)
           .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PUBLIC)
-          .setColor(android.graphics.Color.parseColor("#c9a227"));
+          .setColor(android.graphics.Color.parseColor("#c9a227")).setGroup(kalan >= 1 ? "nv_zil_kala" : "nv_zil_girdi");
         if (Build.VERSION.SDK_INT < 26) nb.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
-        try { nm.notify(NO, nb.build()); } catch (Exception e) { /* izin yok */ }
+        try { nm.notify(kalan >= 1 ? NO : NO_GIRDI, nb.build()); } catch (Exception e) { /* izin yok */ }
     }
 }

@@ -158,6 +158,15 @@ public class MainActivity extends Activity {
             android.hardware.SensorManager sm = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
             return sm != null && sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) != null;
         }
+        /** Telefonun paylaş menüsü (WhatsApp, e-posta…) */
+        @JavascriptInterface public void paylas(String konu, String metin) {
+            ana.post(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, konu).putExtra(Intent.EXTRA_TEXT, metin);
+                    startActivity(Intent.createChooser(i, konu));
+                } catch (Exception e) { /* paylaşacak uygulama yok */ }
+            });
+        }
         @JavascriptInterface public String surum() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
         }

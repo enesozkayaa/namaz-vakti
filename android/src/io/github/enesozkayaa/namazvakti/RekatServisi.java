@@ -289,7 +289,7 @@ public class RekatServisi extends Service implements SensorEventListener {
           .setSmallIcon(Icon.createWithBitmap(SayacServisi.camiSimgesi(this)))
           .setOngoing(true).setContentIntent(uygulamayiAc()).setColor(Color.parseColor("#c9a227"))
           .setUsesChronometer(true).setWhen(System.currentTimeMillis())
-          .addAction(new Notification.Action.Builder(null, "⏹ Bitir", dur).build());
+          .addAction(new Notification.Action.Builder(null, "⏹ Bitir", dur).build()).setGroup("nv_rekat");
         return nb.build();
     }
 
@@ -298,7 +298,7 @@ public class RekatServisi extends Service implements SensorEventListener {
         nb.setContentTitle("📿 Namaz kaydı bitti")
           .setContentText((baslik.isEmpty() ? "" : baslik + " · ") + "Kaç rekat kıldığını görmek için dokun")
           .setSmallIcon(Icon.createWithBitmap(SayacServisi.camiSimgesi(this)))
-          .setAutoCancel(true).setContentIntent(uygulamayiAc()).setColor(Color.parseColor("#c9a227"));
+          .setAutoCancel(true).setContentIntent(uygulamayiAc()).setColor(Color.parseColor("#c9a227")).setGroup("nv_rekat_sonuc");
         try { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(NO_SONUC, nb.build()); } catch (Exception e) { /* izin yok */ }
     }
 }

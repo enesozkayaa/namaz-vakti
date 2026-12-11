@@ -25,8 +25,9 @@ import java.util.Calendar;
  * Ekran kapalıyken gösterilmez (sayaç servisi ekran kapalıyken çalışmaz).
  */
 public class VakitGirdi extends BroadcastReceiver {
-    static final String KANAL = "vakit_girdi", KAPAT = "kapat";
-    static final int NO = 3;
+    // Kanal ayarları sonradan değişmediği için sesli yeni kanal açıldı (eski "vakit_girdi" sessizdi, silinir)
+    static final String KANAL = "vakit_uyari", ESKI_KANAL = "vakit_girdi", KAPAT = "kapat";
+    static final int NO = 3, NO_GIRDI = 7;  // "X dakika kaldı" ve "vakit girdi" ayrı kutularda
 
     static boolean ekranAcik(Context c) {
         PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
@@ -71,7 +72,7 @@ public class VakitGirdi extends BroadcastReceiver {
         String yer = "";
         try { yer = new JSONObject(p.getString("veri", "{}")).optString("yer", ""); } catch (Exception e) { /* yok */ }
 
-        gonder(c, "🕌 " + baslik, (yer.isEmpty() ? "" : "📍 " + yer + " · ") + (sira == 1 ? "Güneş " : ad + " ") + saat, vakit);
+        gonder(c, NO_GIRDI, "🕌 " + baslik, (yer.isEmpty() ? "" : "📍 " + yer + " · ") + (sira == 1 ? "Güneş " : ad + " ") + saat, System.currentTimeMillis());
     }
 
     /** Ayarlanan dakika (web ayarından "uyari"); yoksa 45 */
@@ -98,16 +99,19 @@ public class VakitGirdi extends BroadcastReceiver {
         String saat = String.format("%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE));
         String yer = "";
         try { yer = new JSONObject(p.getString("veri", "{}")).optString("yer", ""); } catch (Exception e) { /* yok */ }
-        gonder(c, "⏳ " + baslik, (yer.isEmpty() ? "" : "📍 " + yer + " · ") + (sira == 1 ? "Güneş " : ad + " ") + saat, System.currentTimeMillis());
+        gonder(c, NO, "⏳ " + baslik, (yer.isEmpty() ? "" : "📍 " + yer + " · ") + (sira == 1 ? "Güneş " : ad + " ") + saat, System.currentTimeMillis());
     }
 
-    static void gonder(Context c, String baslik, String yazi, long zaman) {
+    static void gonder(Context c, int no, String baslik, String yazi, long zaman) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(KANAL) == null) {
-            // Üstten açılması için yüksek önem; ses yok, kısa titreşim
-            NotificationChannel k = new NotificationChannel(KANAL, "Vakit girdi", NotificationManager.IMPORTANCE_HIGH);
-            k.setDescription("Telefonu kullanırken vakit girince ekranın üstünde kısa bir bildirim gösterir");
-            k.setSound(null, null);
+            try { nm.deleteNotificationChannel(ESKI_KANAL); } catch (Exception e) { /* yok */ }
+            // Üstten açılsın; telefonun sesi açıksa bildirim sesi çalsın (sessiz/titreşim modunda çalmaz)
+            NotificationChannel k = new NotificationChannel(KANAL, "Vakit uyarısı (telefonu kullanırken)", NotificationManager.IMPORTANCE_HIGH);
+            k.setDescription("Telefonu kullanırken vakit girince ya da vakte az kalınca ekranın üstünde bildirim gösterir");
+            k.setSound(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION),
+                new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
             k.enableVibration(true);
             k.setVibrationPattern(new long[] { 0, 250 });
             k.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
@@ -115,18 +119,18 @@ public class VakitGirdi extends BroadcastReceiver {
         }
         Intent ac = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, 3, ac, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        PendingIntent kapat = PendingIntent.getBroadcast(c, 3, new Intent(c, VakitGirdi.class).setAction(KAPAT), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent kapat = PendingIntent.getBroadcast(c, no, new Intent(c, VakitGirdi.class).setAction(KAPAT).putExtra("no", no), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, KANAL) : new Notification.Builder(c);
         nb.setContentTitle(baslik)
           .setContentText(yazi)
           .setSmallIcon(Icon.createWithBitmap(SayacServisi.camiSimgesi(c)))
           .setAutoCancel(true).setContentIntent(pi).setWhen(zaman).setShowWhen(true)
           .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PUBLIC)
-          .setColor(Color.parseColor("#c9a227"))
+          .setColor(Color.parseColor("#c9a227")).setGroup("nv_uyari_" + no)
           .addAction(new Notification.Action.Builder(null, "✕ Kapat", kapat).build());
         if (Build.VERSION.SDK_INT >= 26) nb.setTimeoutAfter(30 * 60000L);  // yarım saat sonra kendiliğinden kalksın
-        if (Build.VERSION.SDK_INT < 26) nb.setPriority(Notification.PRIORITY_HIGH).setVibrate(new long[] { 0, 250 });
-        try { nm.notify(NO, nb.build()); } catch (Exception e) { /* izin yok */ }
+        if (Build.VERSION.SDK_INT < 26) nb.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_SOUND).setVibrate(new long[] { 0, 250 });
+        try { nm.notify(no, nb.build()); } catch (Exception e) { /* izin yok */ }
     }
 
     static final String CAL = "cal";
@@ -173,7 +177,7 @@ public class VakitGirdi extends BroadcastReceiver {
     }
 
     @Override public void onReceive(Context c, Intent i) {
-        if (KAPAT.equals(i.getAction())) { ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(NO); return; }
+        if (KAPAT.equals(i.getAction())) { ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(i.getIntExtra("no", NO)); return; }
         if (CAL.equals(i.getAction())) {
             long an = i.getLongExtra("an", 0), vakit = i.getLongExtra("vakit", 0), simdi = System.currentTimeMillis();
             int sira = i.getIntExtra("sira", -1), dk = i.getIntExtra("dk", 0);
