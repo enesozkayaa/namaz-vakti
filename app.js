@@ -9,6 +9,9 @@ const API = 'https://ezanvakti.emushaf.net';
 const KAYIT = 'namazVakti';
 const LISTE_ONEK = 'namazVakti-liste-';
 
+// Telefon titreyebiliyor mu? (iPhone'da Safari titreşime izin vermez)
+const TITRESIM_VAR = typeof navigator.vibrate === 'function' && !/iPhone|iPad|iPod/.test(navigator.userAgent);
+
 // ---------- Kayıt ----------
 function varsayilan() {
   return {
@@ -25,7 +28,8 @@ function varsayilan() {
     kildim: {},         // {'2026-12-04': {sabah:1, ...}}
     kazaEk: {},         // kaza borcuna eklenmiş kılınmayanlar
     kaza: { sabah: 0, ogle: 0, ikindi: 0, aksam: 0, yatsi: 0, vitir: 0 },
-    zikir: { ad: 'Sübhânallah', sayi: 0, hedef: 33, tur: 0, ses: !(typeof navigator.vibrate === 'function' && !/iPhone|iPad|iPod/.test(navigator.userAgent)) },
+    // Geri bildirim seçenekleri: her basışta / hedefte, ses / titreşim (titreşimi olmayan telefonda ses açık başlar)
+    zikir: { ad: 'Sübhânallah', sayi: 0, hedef: 33, tur: 0, sesTik: !TITRESIM_VAR, sesHedef: !TITRESIM_VAR, titTik: TITRESIM_VAR, titHedef: TITRESIM_VAR },
     calindi: {},        // bugün çalınan hatırlatmalar
   };
 }
@@ -39,6 +43,7 @@ function yukle() {
       v.ayar.hatirlat = Object.assign(varsayilan().ayar.hatirlat, k.ayar && k.ayar.hatirlat);
       v.kaza = Object.assign(varsayilan().kaza, k.kaza);
       v.zikir = Object.assign(varsayilan().zikir, k.zikir);
+      if (k.zikir && typeof k.zikir.ses === 'boolean' && k.zikir.sesTik === undefined) { v.zikir.sesTik = v.zikir.sesHedef = k.zikir.ses; delete v.zikir.ses; }
     }
   } catch (e) { /* bozuk kayıt: baştan */ }
   return v;
@@ -322,7 +327,6 @@ function zil() {
 }
 // Zikir sesi: titreşimi olmayan telefonlarda (iPhone) her dokunuşta küçük bir "tık", tur bitince hafif çift ton
 function zikirSes(tur) {
-  if (!d.zikir.ses) return;
   sesHazirla();
   if (!ac) return;
   const t0 = ac.currentTime + 0.01;
@@ -629,8 +633,7 @@ function zikirCiz() {
   const z = d.zikir;
   $('zikirAd').value = z.ad;
   $('zikirHedef').value = String(z.hedef);
-  $('btnZikirSes').textContent = z.ses ? '🔊 Ses açık' : '🔇 Ses kapalı';
-  $('btnZikirSes').classList.toggle('acik', !!z.ses);
+  ['sesTik', 'sesHedef', 'titTik', 'titHedef'].forEach(k => { $('zk-' + k).checked = !!z[k]; });
   $('zikirSayi').textContent = z.sayi;
   $('zikirHedefYazi').textContent = z.hedef ? `/ ${z.hedef}` : 'dokun';
   $('zikirTur').textContent = z.tur ? `${z.tur} tur tamamlandı (${z.tur * z.hedef + z.sayi} toplam)` : '';
@@ -640,11 +643,14 @@ $('zikirDugme').onclick = () => {
   z.sayi++;
   if (z.hedef && z.sayi >= z.hedef) {
     z.tur++; z.sayi = 0;
-    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-    zikirSes(true);
+    if (d.zikir.titHedef && navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    if (d.zikir.sesHedef) zikirSes(true);
     $('zikirDugme').classList.add('tamam');
     setTimeout(() => $('zikirDugme').classList.remove('tamam'), 700);
-  } else { if (navigator.vibrate) navigator.vibrate(12); zikirSes(false); }
+  } else {
+    if (d.zikir.titTik && navigator.vibrate) navigator.vibrate(12);
+    if (d.zikir.sesTik) zikirSes(false);
+  }
   kaydet(); zikirCiz();
 };
 $('btnZikirGeri').onclick = () => {
@@ -659,7 +665,16 @@ $('btnZikirSifir').onclick = () => {
   d.zikir.sayi = 0; d.zikir.tur = 0; kaydet(); zikirCiz();
 };
 $('zikirAd').onchange = () => { d.zikir.ad = $('zikirAd').value; d.zikir.sayi = 0; d.zikir.tur = 0; kaydet(); zikirCiz(); };
-$('btnZikirSes').onclick = () => { d.zikir.ses = !d.zikir.ses; kaydet(); zikirCiz(); if (d.zikir.ses) zikirSes(false); };
+['sesTik', 'sesHedef', 'titTik', 'titHedef'].forEach(k => {
+  $('zk-' + k).onchange = e => {
+    d.zikir[k] = e.target.checked; kaydet();
+    if (!e.target.checked) return;   // açınca nasıl olduğunu hemen duyur / hissettir
+    if (k === 'sesTik') zikirSes(false); else if (k === 'sesHedef') zikirSes(true);
+    else if (navigator.vibrate) navigator.vibrate(k === 'titTik' ? 12 : [200, 100, 200]);
+  };
+});
+if (!TITRESIM_VAR) document.querySelectorAll('.zk-tit').forEach(el => { el.querySelector('input').disabled = true; el.classList.add('pasif'); });
+if (!TITRESIM_VAR) $('zkTitNot').hidden = false;
 $('zikirHedef').onchange = () => { d.zikir.hedef = +$('zikirHedef').value; d.zikir.tur = 0; kaydet(); zikirCiz(); };
 
 // ---------- Yer seçimi penceresi ----------

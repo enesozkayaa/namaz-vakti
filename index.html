@@ -145,11 +145,18 @@
               <option value="500">500</option><option value="1000">1000</option><option value="0">Hedefsiz</option>
             </select>
           </label>
-          <button id="btnZikirSes" class="ikinci"></button>
           <button id="btnZikirGeri" class="ikinci">↶ Bir geri</button>
           <button id="btnZikirSifir" class="ikinci">⟲ Sıfırla</button>
         </div>
-        <p class="not">Hedefe ulaşınca telefon titrer (titreşimi olmayan telefonlarda, ör. iPhone'da, ses açıksa hafif bir ton çalar), sayı yeni tura geçer. 🔊 Ses açıkken her dokunuşta küçük bir "tık" sesi gelir; iPhone'un yanındaki sessiz düğmesi açıksa ses çıkmaz. Ekranın kapanmaması için zikir sırasında ekran açık tutulur.</p>
+        <div class="zk-secenek">
+          <div class="zk-baslik">Her basışta</div><div class="zk-baslik">Hedefe ulaşınca</div>
+          <label class="secenek"><input type="checkbox" id="zk-sesTik"> <span>🔊 Kısa "tık" sesi</span></label>
+          <label class="secenek"><input type="checkbox" id="zk-sesHedef"> <span>🔔 Farklı, çift ton</span></label>
+          <label class="secenek zk-tit"><input type="checkbox" id="zk-titTik"> <span>📳 Kısa titreşim</span></label>
+          <label class="secenek zk-tit"><input type="checkbox" id="zk-titHedef"> <span>📳 Uzun çift titreşim</span></label>
+        </div>
+        <p class="not" id="zkTitNot" hidden>iPhone'da titreşim yok (Apple, Safari'de buna izin vermiyor); sesleri kullanabilirsin. iPhone'un yanındaki sessiz düğmesi açıksa ses çıkmaz.</p>
+        <p class="not">Hedefe ulaşınca sayı yeni tura geçer. Ekranın kapanmaması için zikir sırasında ekran açık tutulur.</p>
       </div>
     </section>
 

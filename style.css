@@ -277,3 +277,9 @@ a.apk-dugme { display: block; text-align: center; text-decoration: none; box-siz
 #rkGecmis li:first-child { border-top: 0; }
 #rkGecmis small { display: block; color: var(--soluk); font-size: 12.5px; }
 #rkGecmis b { white-space: nowrap; font-size: 14px; }
+
+/* Zikir ses/titreşim seçenekleri */
+.zk-secenek { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin-top: 12px; text-align: left; padding: 8px 12px; border-radius: 14px; background: #ffffff0a; border: 1px solid #ffffff18; }
+.zk-baslik { font-size: 13px; font-weight: 800; color: var(--altin); padding-top: 4px; }
+.zk-secenek .secenek { font-size: 14.5px; padding: 6px 0; align-items: center; }
+.zk-secenek .secenek.pasif { opacity: .4; }
