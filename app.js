@@ -352,7 +352,7 @@ function hatirlatmaKontrol() {
       else yazi = `${v.ad} namazı vakti girdi`;
       serit(`🕌 ${yazi}`, 0);
       if (APK) return; // Android uygulamasında sesli bildirimi telefon kendisi verir (çift çalmasın)
-      zil();
+      if (!(+d.ayar.once && !once)) zil();  // "X dk önce" seçiliyse vakit girince sessiz
       bildir('Namaz Vakti', `${yazi} • ${yerAdi(d.yer)}`);
     }
   }));

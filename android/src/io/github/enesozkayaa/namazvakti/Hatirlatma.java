@@ -116,13 +116,18 @@ public class Hatirlatma extends BroadcastReceiver {
         }
         Intent ac = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, 1, ac, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, KANAL) : new Notification.Builder(c);
+        // "X dakika önce" seçiliyse sesli uyarı o an verildi; vakit girince sadece sessiz bildirim
+        int once = 0;
+        try { once = new JSONObject(c.getSharedPreferences(Vakitler.DEPO, Context.MODE_PRIVATE).getString("veri", "{}")).optInt("once", 0); } catch (Exception e) { /* yok */ }
+        boolean sessiz = kalan < 1 && once > 0;
+        if (sessiz) VakitGirdi.sessizKanal(c);
+        Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, sessiz ? VakitGirdi.SESSIZ_KANAL : KANAL) : new Notification.Builder(c);
         nb.setContentTitle("🕌 " + yazi).setContentText(yer.isEmpty() ? "Namaz Vakti" : "📍 " + yer)
           .setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(SayacServisi.camiSimgesi(c)))
           .setAutoCancel(true).setContentIntent(pi).setWhen(simdi).setShowWhen(true)
           .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PUBLIC)
           .setColor(android.graphics.Color.parseColor("#c9a227")).setGroup(kalan >= 1 ? "nv_zil_kala" : "nv_zil_girdi");
-        if (Build.VERSION.SDK_INT < 26) nb.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
+        if (Build.VERSION.SDK_INT < 26) { nb.setPriority(Notification.PRIORITY_HIGH); if (!sessiz) nb.setDefaults(Notification.DEFAULT_ALL); }
         try { nm.notify(kalan >= 1 ? NO : NO_GIRDI, nb.build()); } catch (Exception e) { /* izin yok */ }
     }
 }

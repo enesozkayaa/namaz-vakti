@@ -27,6 +27,7 @@ import java.util.Calendar;
 public class VakitGirdi extends BroadcastReceiver {
     // Kanal ayarları sonradan değişmediği için sesli yeni kanal açıldı (eski "vakit_girdi" sessizdi, silinir)
     static final String KANAL = "vakit_uyari", ESKI_KANAL = "vakit_girdi", KAPAT = "kapat";
+    static final String SESSIZ_KANAL = "vakit_girdi_sessiz";  // vakit girince: sessiz, titreşimsiz
     static final int NO = 3, NO_GIRDI = 7;  // "X dakika kaldı" ve "vakit girdi" ayrı kutularda
 
     static boolean ekranAcik(Context c) {
@@ -117,10 +118,12 @@ public class VakitGirdi extends BroadcastReceiver {
             k.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(k);
         }
+        if (no == NO_GIRDI) sessizKanal(c);
         Intent ac = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, 3, ac, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent kapat = PendingIntent.getBroadcast(c, no, new Intent(c, VakitGirdi.class).setAction(KAPAT).putExtra("no", no), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, KANAL) : new Notification.Builder(c);
+        String kanal = no == NO_GIRDI ? SESSIZ_KANAL : KANAL;
+        Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, kanal) : new Notification.Builder(c);
         nb.setContentTitle(baslik)
           .setContentText(yazi)
           .setSmallIcon(Icon.createWithBitmap(SayacServisi.camiSimgesi(c)))
@@ -129,7 +132,7 @@ public class VakitGirdi extends BroadcastReceiver {
           .setColor(Color.parseColor("#c9a227")).setGroup("nv_uyari_" + no)
           .addAction(new Notification.Action.Builder(null, "✕ Kapat", kapat).build());
         if (Build.VERSION.SDK_INT >= 26) nb.setTimeoutAfter(30 * 60000L);  // yarım saat sonra kendiliğinden kalksın
-        if (Build.VERSION.SDK_INT < 26) nb.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_SOUND).setVibrate(new long[] { 0, 250 });
+        if (Build.VERSION.SDK_INT < 26) { if (no == NO_GIRDI) nb.setPriority(Notification.PRIORITY_HIGH); else nb.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_SOUND).setVibrate(new long[] { 0, 250 }); }
         try { nm.notify(no, nb.build()); } catch (Exception e) { /* izin yok */ }
     }
 
@@ -174,6 +177,20 @@ public class VakitGirdi extends BroadcastReceiver {
         } catch (Exception e) {
             try { am.set(AlarmManager.RTC_WAKEUP, enYakin, pi); } catch (Exception e2) { /* olmadı */ }
         }
+    }
+
+    /** Vakit girdi kanalı: üstten görünür ama ses ve titreşim yok */
+    static void sessizKanal(Context c) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm.getNotificationChannel(SESSIZ_KANAL) != null) return;
+        NotificationChannel k = new NotificationChannel(SESSIZ_KANAL, "Vakit girdi (sessiz)", NotificationManager.IMPORTANCE_HIGH);
+        k.setDescription("Vakit girince sessiz ve titreşimsiz bildirim");
+        k.setSound(null, null);
+        k.enableVibration(false);
+        k.setVibrationPattern(new long[] { 0 });
+        k.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        nm.createNotificationChannel(k);
     }
 
     @Override public void onReceive(Context c, Intent i) {
